@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+.aws/
+
+# Local development
+.vscode/
+.idea/
+
+# Experiment data
+data/
+artifacts/
+*.db
+*.sqlite
+*.sqlite3
+*.joblib
+*.pkl
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan
+
+# Build outputs
+build/
+dist/
+*.zip
+
+# Local agent settings
+.codex/
+.agents/

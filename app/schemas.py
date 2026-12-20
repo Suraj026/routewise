@@ -1,5 +1,5 @@
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, Self
 
 from pydantic import (
     AwareDatetime,
@@ -8,6 +8,8 @@ from pydantic import (
     Field,
     HttpUrl,
     computed_field,
+    field_validator,
+    model_validator,
 )
 
 
@@ -95,3 +97,92 @@ class Price(BaseModel):
     captured_at: AwareDatetime = Field(
         description="Timestamp when pricing was recorded.",
     )
+
+
+class Message(BaseModel):
+    """A single text message in a chat conversation."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+    )
+
+    role: Literal["system", "user", "assistant"]
+    content: str = Field(
+        min_length=1,
+        description="The text content of the message.",
+    )
+
+    @field_validator("content")
+    @classmethod
+    def reject_blank_content(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message content cannot not be blank")
+        return value
+
+
+class ChatRequest(BaseModel):
+    """OpenAI-compatible non-streaming chat completion request."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+    )
+
+    model: Literal[
+        "routewise-auto",
+        "routewise-small",
+        "routewise-strong",
+        "routewise-random",
+        "routewise-rule",
+    ]
+    messages: list[Message] = Field(
+        min_length=1,
+        description="Ordered conversation messages.",
+    )
+    temperature: float = Field(
+        default=0.0,
+        ge=0,
+        le=1,
+        description="Sampling temperature.",
+    )
+    max_tokens: int = Field(
+        default=1024,
+        ge=1,
+        le=1024,
+        description="Maximum number of generated tokens.",
+    )
+    stream: bool = False
+    n: int = Field(
+        default=1,
+        ge=1,
+        le=1,
+        description="Number of completions to generate.",
+    )
+
+    @field_validator("stream")
+    @classmethod
+    def reject_streaming(cls, value: bool) -> bool:
+        if value:
+            raise ValueError("Streaming is not supported")
+
+        return value
+
+    @model_validator(mode="after")
+    def validate_conversation(self) -> Self:
+        start = 1 if self.messages[0].role == "system" else 0
+        expected = "user"
+        for message in self.messages[start:]:
+            if message.role != expected:
+                raise ValueError(f"Expected {expected} in messages")
+
+            expected = "assistant" if expected == "user" else "user"
+
+        if self.messages[-1].role != "user":
+            raise ValueError("The last entry in messages must be a user message")
+
+        return self
+
+    @property
+    def routing_text(self) -> str:
+        return self.messages[-1].content

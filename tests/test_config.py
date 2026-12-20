@@ -4,6 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings, load_settings
+from app.schemas import ModelRef
 
 
 @pytest.fixture(autouse=True)
@@ -19,6 +20,7 @@ def test_offline_default():
     settings = load_settings()
 
     assert settings.mode == "fixture"
+    assert settings.routing_threshold == 0.5
     assert settings.aws_region == "us-east-1"
     assert settings.request_timeout_s == 24.0
     assert settings.primary_timeout_s == 14.0
@@ -138,3 +140,87 @@ def test_settings_precedence(monkeypatch, tmp_path):
 
     assert load_settings().routing_threshold == 0.7
     assert Settings(routing_threshold=0.9).routing_threshold == 0.9
+
+
+def test_default_pilot_models():
+    settings = Settings()
+
+    assert [(model.provider, model.model_id) for model in settings.pilot_models] == [
+        ("bedrock", "openai.gpt-oss-20b-1:0"),
+        ("bedrock", "openai.gpt-oss-120b-1:0"),
+        ("bedrock", "qwen.qwen3-235b-a22b-2507-v1:0"),
+    ]
+
+
+def test_duplicate_pilot_models():
+    model_a = ModelRef(provider="bedrock", model_id="model_a")
+    model_b = ModelRef(provider="bedrock", model_id="  model_a  ")
+    with pytest.raises(ValueError, match="Duplicate"):
+        Settings(pilot_models=[model_a, model_b])
+
+
+@pytest.mark.parametrize("count", [0, 1])
+def test_insuffiecient_pilot_models(count):
+    with pytest.raises(ValidationError, match="pilot_models"):
+        Settings(pilot_models=Settings().pilot_models[:count])
+
+
+def test_default_serving_models():
+    settings = Settings()
+
+    assert settings.small_model is None
+    assert settings.strong_model is None
+    assert settings.fallback_model is None
+    assert settings.fallback_enabled is False
+
+
+@pytest.mark.parametrize(
+    "field",
+    ["small_model", "strong_model"],
+)
+def test_incomplete_serving_pair(field):
+    model = ModelRef(provider="fixture", model_id="a")
+
+    with pytest.raises(ValidationError, match="together"):
+        Settings(**{field: model})
+
+
+def test_identical_serving_models():
+    model = ModelRef(provider="fixture", model_id="a")
+
+    with pytest.raises(ValidationError, match="different"):
+        Settings(small_model=model, strong_model=model)
+
+
+def test_fallback_requires_model():
+    with pytest.raises(ValidationError, match="fallback_model"):
+        Settings(fallback_enabled=True)
+
+
+def test_model_overrides(monkeypatch):
+    monkeypatch.setenv(
+        "ROUTEWISE_SMALL_MODEL",
+        '{"provider":"groq","model_id":"a"}',
+    )
+
+    monkeypatch.setenv(
+        "ROUTEWISE_STRONG_MODEL",
+        '{"provider":"bedrock","model_id":"a"}',
+    )
+
+    monkeypatch.setenv(
+        "ROUTEWISE_FALLBACK_MODEL",
+        '{"provider":"openrouter","model_id":"b"}',
+    )
+
+    monkeypatch.setenv(
+        "ROUTEWISE_FALLBACK_ENABLED",
+        "true",
+    )
+
+    settings = load_settings()
+
+    assert settings.small_model.provider == "groq"
+    assert settings.strong_model.provider == "bedrock"
+    assert settings.fallback_enabled is True
+    assert settings.fallback_model.model_id == "b"

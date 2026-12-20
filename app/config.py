@@ -3,6 +3,16 @@ from typing import Literal, Self
 from pydantic import Field, FiniteFloat, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .schemas import ModelRef
+
+
+def default_pilot_models() -> list[ModelRef]:
+    return [
+        ModelRef(provider="bedrock", model_id="openai.gpt-oss-20b-1:0"),
+        ModelRef(provider="bedrock", model_id="openai.gpt-oss-120b-1:0"),
+        ModelRef(provider="bedrock", model_id="qwen.qwen3-235b-a22b-2507-v1:0"),
+    ]
+
 
 class Settings(BaseSettings):
     """
@@ -65,6 +75,41 @@ class Settings(BaseSettings):
             raise ValueError(
                 "The sum of primary_timeout_s and fallback_timeout_s must be strictly less than request_timeout_s."
             )
+        return self
+
+    pilot_models: list[ModelRef] = Field(
+        default_factory=default_pilot_models,
+        min_length=2,
+        description="Candidate models for the pilot benchmark.",
+    )
+    small_model: ModelRef | None = Field(
+        default=None,
+        description="The selected lower-cost model.",
+    )
+    strong_model: ModelRef | None = Field(
+        default=None,
+        description="The selected stronger model.",
+    )
+    fallback_model: ModelRef | None = Field(
+        default=None,
+        description="Alternative model for provider failures.",
+    )
+    fallback_enabled: bool = Field(
+        default=False,
+        description="Enable automatic provider fallback.",
+    )
+
+    @model_validator(mode="after")
+    def validate_models(self) -> Self:
+        identities = {(model.provider, model.model_id) for model in self.pilot_models}
+        if len(identities) != len(self.pilot_models):
+            raise ValueError("Duplicate model identities found in pilot_models.")
+        if (self.small_model is None) != (self.strong_model is None):
+            raise ValueError("Set small_model and strong_model together.")
+        if self.small_model is not None and self.strong_model == self.small_model:
+            raise ValueError("small_model and strong_model must be different.")
+        if self.fallback_enabled and self.fallback_model is None:
+            raise ValueError("Enabling fallback requires fallback_model")
         return self
 
     model_config = SettingsConfigDict(

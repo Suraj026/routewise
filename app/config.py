@@ -1,8 +1,10 @@
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, FiniteFloat, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .providers.pricing import PriceCatalog, load_prices, validate_price_coverage
 from .schemas import ModelRef
 
 
@@ -111,6 +113,26 @@ class Settings(BaseSettings):
         if self.fallback_enabled and self.fallback_model is None:
             raise ValueError("Enabling fallback requires fallback_model")
         return self
+
+    pricing_file: Path | None = Field(
+        default=None,
+        description="Path to a JSON file containing pricing data.",
+    )
+    service_tier: str = Field(
+        default="standard",
+        min_length=1,
+        description="The service tier to use for pricing and routing decisions.",
+    )
+
+    def prices_for(self, models: list[ModelRef]) -> PriceCatalog:
+        """Load and check prices once before starting an operation."""
+        if self.pricing_file is None:
+            if self.mode == "fixture":
+                return {}
+            raise ValueError("Live inference requires pricing_file")
+        prices = load_prices(self.pricing_file)
+        validate_price_coverage(prices, models, self.aws_region, self.service_tier)
+        return prices
 
     model_config = SettingsConfigDict(
         env_file=".env",

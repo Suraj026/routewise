@@ -1,0 +1,28 @@
+[
+  {
+    "price_id": "fixture-small-v1",
+    "model": {
+      "provider": "fixture",
+      "model_id": "small"
+    },
+    "region": "us-east-1",
+    "service_tier": "standard",
+    "input_usd_per_million": "1.00",
+    "output_usd_per_million": "2.00",
+    "source_url": "https://example.com/pricing",
+    "captured_at": "2026-12-20T00:00:00Z"
+  },
+  {
+    "price_id": "fixture-strong-v1",
+    "model": {
+      "provider": "fixture",
+      "model_id": "strong"
+    },
+    "region": "us-east-1",
+    "service_tier": "standard",
+    "input_usd_per_million": "3.00",
+    "output_usd_per_million": "6.00",
+    "source_url": "https://example.com/pricing",
+    "captured_at": "2026-12-20T00:00:00Z"
+  }
+]

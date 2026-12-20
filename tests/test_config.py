@@ -224,3 +224,32 @@ def test_model_overrides(monkeypatch):
     assert settings.strong_model.provider == "bedrock"
     assert settings.fallback_enabled is True
     assert settings.fallback_model.model_id == "b"
+
+
+def test_fixture_without_prices():
+    settings = load_settings()
+
+    assert settings.prices_for([]) == {}
+
+
+@pytest.mark.parametrize("mode", ["local", "aws"])
+def test_live_requires_prices(mode):
+    settings = Settings(mode=mode)
+
+    with pytest.raises(ValueError, match="pricing_file"):
+        settings.prices_for(settings.pilot_models)
+
+
+def test_blank_service_tier():
+    with pytest.raises(ValidationError, match="service_tier"):
+        Settings(service_tier="   ")
+
+
+def test_live_checks_requested_models(tmp_path):
+    path = tmp_path / "prices.json"
+    path.write_text("[]", encoding="utf-8")
+
+    settings = Settings(mode="local", pricing_file=path)
+
+    with pytest.raises(ValueError, match="Missing price"):
+        settings.prices_for(settings.pilot_models)

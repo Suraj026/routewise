@@ -155,12 +155,12 @@ def test_default_pilot_models():
 def test_duplicate_pilot_models():
     model_a = ModelRef(provider="bedrock", model_id="model_a")
     model_b = ModelRef(provider="bedrock", model_id="  model_a  ")
-    with pytest.raises(ValueError, match="Duplicate"):
+    with pytest.raises(ValidationError, match="Duplicate"):
         Settings(pilot_models=[model_a, model_b])
 
 
 @pytest.mark.parametrize("count", [0, 1])
-def test_insuffiecient_pilot_models(count):
+def test_insufficient_pilot_models(count):
     with pytest.raises(ValidationError, match="pilot_models"):
         Settings(pilot_models=Settings().pilot_models[:count])
 

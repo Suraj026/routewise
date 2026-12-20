@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
@@ -253,3 +254,28 @@ def test_live_checks_requested_models(tmp_path):
 
     with pytest.raises(ValueError, match="Missing price"):
         settings.prices_for(settings.pilot_models)
+
+
+def test_env_example_loads_offline(tmp_path):
+    example = Path(__file__).resolve().parents[1] / ".env.example"
+    (tmp_path / ".env").write_bytes(example.read_bytes())
+
+    settings = load_settings()
+
+    assert settings.mode == "fixture"
+    assert settings.fallback_enabled is False
+    assert settings.pricing_file is None
+    assert settings.prices_for(settings.pilot_models) == {}
+
+
+def test_fixture_catalog_covers_requested_model():
+    catalog = Path(__file__).resolve().parents[1] / "config" / "pricing.example.json"
+    settings = Settings(pricing_file=catalog)
+    model = ModelRef(provider="fixture", model_id="small")
+
+    prices = settings.prices_for([model])
+
+    assert (
+        prices[("fixture", "small", "us-east-1", "standard")].price_id
+        == "fixture-small-v1"
+    )

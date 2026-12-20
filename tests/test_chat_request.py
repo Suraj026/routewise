@@ -88,3 +88,18 @@ def test_invalid_chat_options(field, value):
 
     with pytest.raises(ValidationError, match=field):
         ChatRequest(**payload)
+
+
+def test_explicit_non_streaming_request():
+    request = ChatRequest(
+        model="routewise-small",
+        messages=[
+            {
+                "role": "user",
+                "content": "Hello",
+            }
+        ],
+        stream=False,
+    )
+
+    assert request.stream is False

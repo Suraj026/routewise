@@ -117,7 +117,7 @@ class Message(BaseModel):
     @classmethod
     def reject_blank_content(cls, value: str) -> str:
         if not value.strip():
-            raise ValueError("Message content cannot not be blank")
+            raise ValueError("Message content cannot be blank")
         return value
 
 
@@ -186,3 +186,111 @@ class ChatRequest(BaseModel):
     @property
     def routing_text(self) -> str:
         return self.messages[-1].content
+
+
+class Generation(BaseModel):
+    """A standardized successful provider response."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+    request_id: str = Field(min_length=1)
+    upstream_request_id: str | None = Field(default=None)
+    model: ModelRef
+    text: str = Field(min_length=1, repr=False)
+    finish_reason: Literal["stop", "length"]
+    usage: Usage = Field(default_factory=Usage)
+    latency_ms: float = Field(ge=0)
+    estimated_cost_usd: Decimal | None = Field(default=None, ge=0)
+
+    @field_validator("text")
+    @classmethod
+    def reject_blank_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Generation text cannot be blank")
+        return value
+
+
+class ProviderFailure(BaseModel):
+    """Sanitized details for a single failed provider attempt."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+    model: ModelRef
+    category: Literal[
+        "timeout",
+        "rate_limit",
+        "connection",
+        "temporary",
+        "auth",
+        "invalid_request",
+        "refusal",
+        "policy",
+        "invalid_response",
+    ]
+    latency_ms: float = Field(ge=0)
+    status_code: int | None = Field(default=None, ge=100, le=599)
+    retry_after_s: float | None = Field(default=None, ge=0)
+    upstream_request_id: str | None = None
+    usage: Usage = Field(default_factory=Usage)
+
+    @property
+    def retryable(self) -> bool:
+        return self.category in {
+            "timeout",
+            "rate_limit",
+            "connection",
+            "temporary",
+        }
+
+
+class ProviderError(Exception):
+    """Exception raised by a provider adapter."""
+
+    def __init__(self, failure: ProviderFailure) -> None:
+        self.failure = failure
+        super().__init__(failure.category)
+
+
+class Decision(BaseModel):
+    """The router's selection before provider execution."""
+
+    model_config = ConfigDict(
+        extra="forbid",
+        strict=True,
+        allow_inf_nan=False,
+    )
+
+    strategy: Literal["small", "strong", "random", "rule", "intelligent"]
+    selected_role: Literal["small", "strong"]
+    selected_model: ModelRef
+    confidence: float | None = Field(default=None, ge=0, le=1)
+    threshold: float | None = Field(default=None, ge=0, le=1)
+    router_version: str = Field(min_length=1)
+    routing_ms: float = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_selection(self) -> Self:
+        if self.strategy == "intelligent":
+            if self.confidence is None or self.threshold is None:
+                raise ValueError(
+                    "Intelligent routing requires confidence and threshold"
+                )
+
+            expected = "small" if self.confidence >= self.threshold else "strong"
+
+            if self.selected_role != expected:
+                raise ValueError("Selected role conflicts with the threshold")
+
+        elif self.confidence is not None or self.threshold is not None:
+            raise ValueError("Only intelligent routing uses a probability threshold")
+
+        if self.strategy in {"small", "strong"} and self.selected_role != self.strategy:
+            raise ValueError("Fixed strategy and selected role must match")
+
+        return self

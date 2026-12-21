@@ -34,7 +34,7 @@ def gsm8k_reference(text: str) -> str:
     value = _normalize_number(answer) if delimiter else None
 
     if value is None:
-        raise ValueError(f"Invalid GSM8K reference")
+        raise ValueError("Invalid GSM8K reference")
 
     return value
 

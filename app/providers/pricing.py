@@ -1,8 +1,9 @@
+from decimal import Decimal
 from pathlib import Path
 
 from pydantic import TypeAdapter
 
-from app.schemas import ModelRef, Price
+from app.schemas import ModelRef, Price, Usage
 
 PriceKey = tuple[str, str, str, str]  # (provider, model_id, region, service_tier)
 PriceCatalog = dict[PriceKey, Price]
@@ -50,3 +51,14 @@ def validate_price_coverage(
     """Ensure every requested model has a pricing record."""
     for model in models:
         get_price(prices, model, region, tier)
+
+
+def estimate(usage: Usage, price: Price) -> Decimal | None:
+    """Estimate cost in USD, or return None if token usage is incomplete."""
+    if usage.input_tokens is None or usage.output_tokens is None:
+        return None
+
+    input_cost = usage.input_tokens * price.input_usd_per_million
+    output_cost = usage.output_tokens * price.output_usd_per_million
+
+    return (input_cost + output_cost) / 1_000_000

@@ -5,8 +5,13 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from app.providers.pricing import get_price, load_prices, validate_price_coverage
-from app.schemas import ModelRef
+from app.providers.pricing import (
+    estimate,
+    get_price,
+    load_prices,
+    validate_price_coverage,
+)
+from app.schemas import ModelRef, Usage
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "config" / "pricing.example.json"
 SMALL = ModelRef(provider="fixture", model_id="small")
@@ -106,3 +111,32 @@ def test_incomplete_price_coverage(tmp_path, rows):
 
     with pytest.raises(ValueError, match="strong"):
         validate_price_coverage(prices, [SMALL, STRONG], "us-east-1", "standard")
+
+
+@pytest.mark.parametrize(
+    ("model", "input_tokens", "output_tokens", "expected"),
+    [
+        (SMALL, 300, 200, Decimal("0.0007")),
+        (SMALL, 0, 0, Decimal(0)),
+        (SMALL, 100, 0, Decimal("0.0001")),
+        (SMALL, 0, 100, Decimal("0.0002")),
+        (SMALL, None, 200, None),
+        (SMALL, 300, None, None),
+        (SMALL, None, None, None),
+        (STRONG, 300, 200, Decimal("0.0021")),
+        (SMALL, 1_000_000, 1_000_000, Decimal(3)),
+    ],
+)
+def test_estimate(model, input_tokens, output_tokens, expected):
+    price = get_price(load_prices(EXAMPLE), model, "us-east-1", "standard")
+    usage = Usage(input_tokens=input_tokens, output_tokens=output_tokens)
+    assert estimate(usage, price) == expected
+
+
+def test_estimate_zero_rates(tmp_path, rows):
+    rows[0]["input_usd_per_million"] = "0"
+    rows[0]["output_usd_per_million"] = "0"
+    prices = load_prices(write_prices(tmp_path, rows))
+    price = get_price(prices, SMALL, "us-east-1", "standard")
+    usage = Usage(input_tokens=300, output_tokens=200)
+    assert estimate(usage, price) == Decimal(0)

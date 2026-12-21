@@ -28,7 +28,33 @@ uv run --no-sync ruff format --check app evals tests
 uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov-report=term-missing
 ```
 
-The initial install may download dependencies. The tests run without AWS credentials, paid inference or dataset downloads. All 405 tests passed locally with 100% statement coverage across `app` and `evals`. Model accuracy, latency and cost savings remain unmeasured.
+The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads. Model accuracy, latency and cost savings remain unmeasured.
+
+### Reproduce the question manifests
+
+Download the four pinned Parquet files from [MMLU](https://huggingface.co/datasets/cais/mmlu/tree/c30699e8356da336a370243923dbaf21066bb9fe/all) and [GSM8K](https://huggingface.co/datasets/openai/gsm8k/tree/740312add88f781978c0658806c59bc2815b9866/main) once, from the repository root.
+
+```bash
+uv run --no-sync hf download cais/mmlu \
+  all/validation-00000-of-00001.parquet all/test-00000-of-00001.parquet \
+  --repo-type dataset --revision c30699e8356da336a370243923dbaf21066bb9fe \
+  --local-dir data/sources/mmlu
+uv run --no-sync hf download openai/gsm8k \
+  main/train-00000-of-00001.parquet main/test-00000-of-00001.parquet \
+  --repo-type dataset --revision 740312add88f781978c0658806c59bc2815b9866 \
+  --local-dir data/sources/gsm8k
+```
+
+Build the full and reduced samples locally. These commands verify the files before sampling and make no model calls.
+
+```bash
+uv run --no-sync python -m evals.manifest --run-id benchmark-500-v1 --size 500 --seed 42
+uv run --no-sync python -m evals.manifest --run-id benchmark-300-v1 --size 300 --seed 42
+```
+
+Each run writes `manifest.json`, `pilot.jsonl`, `train.jsonl` and `validation.jsonl` under `data/manifests/<run-id>/`. The reduced run keeps the same pilot and takes the first questions from each remaining split. Only the ordered IDs and checksum of the held-out split appear in the manifest. Keep the original Parquet files for reconstruction after the routing policy is frozen.
+
+Record the printed digest with the experiment. Pass it as `expected_digest` to `evals.manifest.load_split` when loading a development split. Existing run directories are protected against overwrites. To check reproducibility, choose another run ID and compare the digests. The run name and creation time do not affect the digest.
 
 ### Check the benchmark workflow offline
 

@@ -1,7 +1,13 @@
+from datetime import datetime
+from decimal import Decimal
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from evals.contracts import Experiment, Question
+from app.providers.pricing import get_price, load_prices
+from app.schemas import Generation, ModelRef, ProviderFailure, Usage
+from evals.contracts import Attempt, Experiment, Question, ResponseRow
 
 
 @pytest.fixture
@@ -119,3 +125,176 @@ def test_duplicate_models(run):
 
     with pytest.raises(ValidationError, match="Duplicate"):
         Experiment(**run)
+
+
+@pytest.fixture
+def dispatch(row):
+    model = ModelRef(provider="fixture", model_id="small")
+    path = Path(__file__).resolve().parents[1] / "config" / "pricing.example.json"
+
+    return {
+        "run_id": "pilot-01",
+        "question_id": Question(**row).question_id,
+        "model": model,
+        "attempt_number": 1,
+        "request_id": "req-1",
+        "started_at": datetime.fromisoformat("2026-01-01T12:00:00+05:30"),
+        "price": get_price(load_prices(path), model, "us-east-1", "standard"),
+    }
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_unresolved_attempt(row, dispatch, interrupted):
+    attempt = Attempt(**dispatch, interrupted=interrupted)
+
+    assert attempt.request_status == ("unknown" if interrupted else "in_flight")
+    assert attempt.started_at.isoformat() == "2026-01-01T06:30:00+00:00"
+    assert attempt.estimated_cost is None
+
+    with pytest.raises(ValidationError, match="unresolved"):
+        ResponseRow(question=Question(**row), attempt=attempt)
+
+
+@pytest.mark.parametrize(
+    ("text", "finish", "status", "answer", "correct"),
+    [
+        ("Answer: B", "stop", "parsed", "B", True),
+        ("Answer: A", "stop", "parsed", "A", False),
+        ("A or B", "stop", "malformed", None, False),
+        ("I can't answer.", "stop", "malformed", None, False),
+        ("Answer: B", "length", "truncated", None, False),
+    ],
+)
+def test_matrix_success(row, dispatch, text, finish, status, answer, correct):
+    result = Generation(
+        model=dispatch["model"],
+        request_id="req-1",
+        text=text,
+        finish_reason=finish,
+        usage=Usage(input_tokens=300, output_tokens=200),
+        latency_ms=20,
+    )
+
+    attempt = Attempt(**dispatch, result=result)
+
+    response = ResponseRow(
+        question=Question(**row),
+        attempt=attempt,
+    )
+
+    record = response.to_record()
+
+    assert record["request_status"] == "success"
+    assert record["parse_status"] == status
+    assert record["extracted_answer"] == answer
+    assert record["is_correct"] is correct
+    assert record["estimated_cost"] == Decimal("0.0007")
+
+    saved = response.model_dump_json(round_trip=True)
+
+    assert ResponseRow.model_validate_json(saved).to_record() == record
+
+
+@pytest.mark.parametrize("category", ["timeout", "rate_limit", "refusal", "policy"])
+def test_matrix_failure(row, dispatch, category):
+    failure = ProviderFailure(
+        model=dispatch["model"],
+        category=category,
+        latency_ms=25,
+    )
+
+    attempt = Attempt(**dispatch, result=failure)
+
+    record = ResponseRow(
+        question=Question(**row),
+        attempt=attempt,
+    ).to_record()
+
+    assert record["request_status"] == "failed"
+    assert record["error_category"] == category
+    assert record["parse_status"] == "not_scored"
+    assert record["is_correct"] is None
+    assert record["estimated_cost"] is None
+
+
+def test_mismatched_question(row, dispatch):
+    failure = ProviderFailure(
+        model=dispatch["model"],
+        category="timeout",
+        latency_ms=1,
+    )
+
+    with pytest.raises(ValidationError, match="Question ID"):
+        ResponseRow(
+            question=Question(**(row | {"source_index": 99})),
+            attempt=Attempt(**dispatch, result=failure),
+        )
+
+
+def test_invalid_attempt(dispatch):
+    other = ModelRef(provider="fixture", model_id="strong")
+
+    result = Generation(
+        model=dispatch["model"],
+        request_id="req-1",
+        text="B",
+        finish_reason="stop",
+        latency_ms=3,
+    )
+
+    for change in [
+        {"model": other},
+        {"model": other, "price": None},
+        {"interrupted": True},
+        {"request_id": "req-2"},
+        {"attempt_number": 0},
+        {"started_at": datetime(2026, 1, 1)},
+    ]:
+        with pytest.raises(ValidationError):
+            Attempt(**(dispatch | change), result=result)
+
+    result.estimated_cost_usd = Decimal("0.01")
+
+    with pytest.raises(ValidationError, match="Cost"):
+        Attempt(**dispatch, result=result)
+
+
+def test_gsm8k_retry(row, dispatch):
+    question = Question(
+        **(
+            row
+            | {
+                "dataset": "gsm8k",
+                "source_config": "main",
+                "source_split": "train",
+                "subject": None,
+                "choices": None,
+                "ground_truth": "4",
+            }
+        )
+    )
+
+    dispatch.update(
+        question_id=question.question_id,
+        attempt_number=2,
+        request_id="req-2",
+    )
+
+    result = Generation(
+        model=dispatch["model"],
+        request_id="req-2",
+        text="#### 4.00",
+        finish_reason="stop",
+        latency_ms=17,
+    )
+
+    attempt = Attempt(**dispatch, result=result)
+
+    record = ResponseRow(
+        question=question,
+        attempt=attempt,
+    ).to_record()
+
+    assert record["attempt_count"] == 2
+    assert record["is_correct"] is True
+    assert record["estimated_cost"] is None

@@ -36,11 +36,12 @@ jobs:
 
       - name: Check lint and formatting
         run: |
-          uv run --no-sync ruff check app tests
-          uv run --no-sync ruff format --check app tests
+          uv run --no-sync ruff check app evals tests
+          uv run --no-sync ruff format --check app evals tests
 
       - name: Run offline tests with coverage
         run: |
           uv run --no-sync python -m pytest -q \
             --cov=app \
+            --cov=evals \
             --cov-report=term-missing

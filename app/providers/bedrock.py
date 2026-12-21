@@ -78,6 +78,8 @@ def _retry_after(value: str | None) -> float | None:
 
 
 def _category(code: str, status: int | None) -> str:
+    if code == "ServiceQuotaExceededException":
+        return "quota"
     if code == "ModelNotReadyException":
         return "temporary"
     if status == 429 or code == "ThrottlingException":
@@ -161,6 +163,21 @@ def _normalize(
 class BedrockProvider:
     def __init__(self, client: BaseClient) -> None:
         self.client = client
+
+    async def count_tokens(self, request: ChatRequest, model: ModelRef) -> int:
+        """Count the same messages used by Converse before reserving spend."""
+        if model.provider != "bedrock":
+            raise ValueError("Expected a Bedrock model")
+        body = _payload(request, model)
+        model_id = body.pop("modelId")
+        body.pop("inferenceConfig")
+        try:
+            response = await asyncio.to_thread(
+                self.client.count_tokens, modelId=model_id, input={"converse": body}
+            )
+            return response["inputTokens"]
+        except (aws.ClientError, aws.BotoCoreError, KeyError, TypeError):
+            raise RuntimeError("Bedrock input token count unavailable") from None
 
     async def complete(
         self,

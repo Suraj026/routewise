@@ -225,6 +225,7 @@ class ProviderFailure(BaseModel):
     category: Literal[
         "timeout",
         "rate_limit",
+        "quota",
         "connection",
         "temporary",
         "auth",

@@ -44,6 +44,12 @@ CREATE TABLE IF NOT EXISTS terminals (
     request_id TEXT UNIQUE NOT NULL REFERENCES attempts(request_id),
     PRIMARY KEY (question_id, provider, model_id)
 );
+CREATE TABLE IF NOT EXISTS cooldowns (
+    provider TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    ready_at TEXT NOT NULL,
+    PRIMARY KEY (provider, model_id)
+);
 """
 
 
@@ -141,6 +147,15 @@ class RunStore:
             rows = db.execute("SELECT payload FROM attempts ORDER BY rowid")
             return [Attempt.model_validate_json(row[0]) for row in rows]
 
+    def ready_at(self, model: ModelRef) -> datetime | None:
+        """Read the model-wide wait, including any wait saved before a restart."""
+        with closing(sqlite3.connect(self.path)) as db:
+            row = db.execute(
+                "SELECT ready_at FROM cooldowns WHERE provider=? AND model_id=?",
+                (model.provider, model.model_id),
+            ).fetchone()
+            return datetime.fromisoformat(row[0]) if row else None
+
     def reserve(
         self,
         question: Question,
@@ -229,12 +244,23 @@ class RunStore:
             )
             return attempt
 
+    def release_unsent(self, attempt: Attempt) -> None:
+        """Release only a fresh reservation when the caller has never dispatched."""
+        if attempt.request_status != "in_flight":
+            raise ValueError("Only a fresh reservation can be released")
+        with self._transaction() as db:
+            db.execute(
+                "DELETE FROM attempts WHERE request_id=? AND pending=1 AND payload=?",
+                (attempt.request_id, attempt.model_dump_json(round_trip=True)),
+            )
+
     def finish(
         self,
         request_id: str,
         result: Generation | ProviderFailure,
         *,
         retry_at: datetime | None = None,
+        ready_at: datetime | None = None,
     ) -> Attempt:
         """Save a result once. The runner must explicitly schedule a retry."""
         if not isinstance(result, (Generation, ProviderFailure)):
@@ -266,6 +292,15 @@ class RunStore:
             ):
                 due = _utc(retry_at).isoformat()
             cost = saved.estimated_cost
+            if ready_at is not None:
+                db.execute(
+                    "INSERT OR REPLACE INTO cooldowns VALUES (?, ?, ?)",
+                    (
+                        saved.model.provider,
+                        saved.model.model_id,
+                        _utc(ready_at).isoformat(),
+                    ),
+                )
             db.execute(
                 """
                 UPDATE attempts SET payload=?, estimated_usd=?, retry_at=?, pending=0

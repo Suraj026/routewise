@@ -12,7 +12,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 from pydantic import TypeAdapter
 
-from evals.contracts import Identifier, Question
+from evals.contracts import Experiment, Identifier, Question
 from evals.prompts import TEMPLATE_VERSION, prompt_digest, render_prompt
 from evals.scoring import gsm8k_reference
 
@@ -240,7 +240,13 @@ def freeze_manifest(run_id: str, *, seed: int = 42, size: int = 500) -> str:
     return digest
 
 
-def load_split(run_id: str, split: str, *, expected_digest: str) -> list[Question]:
+def load_split(
+    run_id: str,
+    split: str,
+    *,
+    expected_digest: str,
+    experiment: Experiment | None = None,
+) -> list[Question]:
     """Read a development split using a digest pinned by the caller."""
     if split not in ("pilot", "train", "validation"):
         raise ValueError("Only pilot, train and validation splits are available")
@@ -253,6 +259,13 @@ def load_split(run_id: str, split: str, *, expected_digest: str) -> list[Questio
         or _digest(inputs) != expected_digest
     ):
         raise ValueError("Manifest identity or digest mismatch")
+    if experiment is not None and (
+        experiment.manifest_digest != expected_digest
+        or inputs["seed"] != experiment.seed
+        or inputs["source_revisions"] != experiment.source_revisions
+        or inputs["template_version"] != experiment.template_version
+    ):
+        raise ValueError("Experiment settings do not match the manifest")
 
     payload = (folder / f"{split}.jsonl").read_bytes()
     if sha256(payload).hexdigest() != inputs["splits"][split]["sha256"]:

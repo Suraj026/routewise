@@ -48,6 +48,42 @@ def client():
     return stub
 
 
+async def test_count_tokens_uses_converse_messages(chat, client):
+    client.count_tokens.return_value = {"inputTokens": 42}
+    assert await BedrockProvider(client).count_tokens(chat, MODEL) == 42
+    body = client.count_tokens.call_args.kwargs
+    service = get_session().get_service_model("bedrock-runtime")
+    validate_parameters(body, service.operation_model("CountTokens").input_shape)
+    assert body == {
+        "modelId": MODEL.model_id,
+        "input": {
+            "converse": {
+                "system": [{"text": "Answer briefly."}],
+                "messages": [{"role": "user", "content": [{"text": "  Pick one.  "}]}],
+            }
+        },
+    }
+    client.converse.assert_not_called()
+
+
+async def test_count_tokens_fails_closed(chat, client):
+    client.count_tokens.side_effect = aws.ClientError(
+        {"Error": {"Code": "ValidationException", "Message": "sensitive"}},
+        "CountTokens",
+    )
+    with pytest.raises(RuntimeError, match="count") as error:
+        await BedrockProvider(client).count_tokens(chat, MODEL)
+    assert "sensitive" not in str(error.value)
+    client.converse.assert_not_called()
+
+
+async def test_count_tokens_rejects_fixture_model(chat, client):
+    model = ModelRef(provider="fixture", model_id="offline")
+    with pytest.raises(ValueError):
+        await BedrockProvider(client).count_tokens(chat, model)
+    client.count_tokens.assert_not_called()
+
+
 @pytest.mark.parametrize("model", MODELS, ids=lambda m: m.model_id)
 async def test_final_text_only(chat, client, model):
     result = await BedrockProvider(client).complete(chat, model, 2, request_id="req-1")
@@ -153,6 +189,7 @@ async def test_invalid_blocks(chat, client, blocks):
     ("code", "status", "category"),
     [
         ("ThrottlingException", 429, "rate_limit"),
+        ("ServiceQuotaExceededException", 400, "quota"),
         ("ModelNotReadyException", 429, "temporary"),
         ("ServiceUnavailableException", 503, "temporary"),
         ("InternalServerException", 500, "temporary"),

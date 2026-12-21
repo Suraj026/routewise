@@ -107,6 +107,10 @@ def test_resume_after_dispatch(store, run, prices, question):
 
     restarted = RunStore(run, prices, budget_usd=LIMIT)
     assert restarted.history()[0].request_status == "unknown"
+    with pytest.raises(ValueError, match="fresh"):
+        restarted.release_unsent(restarted.history()[0])
+    restarted.release_unsent(attempt)
+    assert restarted.history()[0].request_status == "unknown"
     assert read_matrix(run.run_id) == []
     with pytest.raises(UnresolvedAttempt, match="r1"):
         retry = start(restarted, question, "r2")

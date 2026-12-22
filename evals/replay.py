@@ -134,13 +134,10 @@ def paired_rows(rows, policy):
     return pairs, excluded
 
 
-def replay(
-    rows: list[ResponseRow],
-    policy: PolicyConfig,
-) -> list[PolicyResult]:
+def prepare(rows: list[ResponseRow], policy: PolicyConfig):
+    """Align verified prompts, pairs and probabilities in question ID order."""
     pairs, excluded = paired_rows(rows, policy)
 
-    ids = list(pairs)
     texts = []
 
     for small, _ in pairs.values():
@@ -158,6 +155,15 @@ def replay(
         texts.append(text)
 
     probabilities = policy.pipeline.predict_proba(texts)[:, 1]
+    return pairs, excluded, texts, probabilities
+
+
+def replay(
+    rows: list[ResponseRow],
+    policy: PolicyConfig,
+) -> list[PolicyResult]:
+    pairs, excluded, texts, probabilities = prepare(rows, policy)
+    ids = list(pairs)
 
     ml = {
         k

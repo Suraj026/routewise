@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 import pytest
+
 from evals.metrics import summarize
 from evals.replay import oracle_small, random_routes
 

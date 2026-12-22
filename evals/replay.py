@@ -1,7 +1,15 @@
+from dataclasses import dataclass
+from math import ceil
 from random import Random
+from statistics import fmean
 
+from sklearn.pipeline import Pipeline
+
+from app.routing.policies import choose_small, rule_small
+from app.schemas import ModelRef
 from evals.contracts import ResponseRow
-from evals.metrics import outcome
+from evals.metrics import Metrics, outcome, summarize
+from evals.prompts import prompt_digest, render_prompt
 
 
 def random_routes(
@@ -45,3 +53,171 @@ def oracle_small(
         return small_ok
 
     return small_cost <= strong_cost
+
+
+@dataclass(frozen=True)
+class PolicyConfig:
+    small: ModelRef
+    strong: ModelRef
+    pipeline: Pipeline
+    threshold: float | None
+    word_limit: int
+    seed: int = 42
+    version: str = "v2"
+
+
+@dataclass(frozen=True)
+class PolicyResult:
+    name: str
+    metrics: Metrics
+    small_rate: float
+    incorrect_rate: float
+    wrong_small: int
+    wrong_strong: int
+    mean_ms: float
+    p95_ms: float
+    seed: int | None
+    excluded: dict[str, str]
+
+
+def paired_rows(rows, policy):
+    if not rows or len({r.attempt.run_id for r in rows}) != 1:
+        raise ValueError("Expected one nonempty run")
+
+    if any(r.question.split != "validation" for r in rows):
+        raise ValueError("Only validation replay is enabled")
+
+    models = [policy.small, policy.strong]
+    meta = policy.pipeline.training_metadata_
+
+    if policy.small == policy.strong or meta["small"] != policy.small.model_dump():
+        raise ValueError("Invalid model pair")
+
+    if meta["template_version"] != policy.version:
+        raise ValueError("Prompt version mismatch")
+
+    grouped = {}
+
+    for row in rows:
+        key = row.question.question_id
+        slot = models.index(row.attempt.model)
+
+        pair = grouped.setdefault(key, [None, None])
+
+        if pair[slot] is not None:
+            raise ValueError("Duplicate model response")
+
+        pair[slot] = row
+
+    pairs = {}
+    excluded = {}
+
+    for key, (a, b) in sorted(grouped.items()):
+        if a is None or b is None:
+            excluded[key] = "missing"
+
+        elif a.question != b.question:
+            raise ValueError("Mismatched question content")
+
+        elif any(r.attempt.request_status != "success" for r in (a, b)):
+            excluded[key] = "failed"
+
+        elif any(r.attempt.estimated_cost is None for r in (a, b)):
+            excluded[key] = "unpriced"
+
+        else:
+            pairs[key] = (a, b)
+
+    if not pairs:
+        raise ValueError("No scored and priced pairs")
+
+    return pairs, excluded
+
+
+def replay(
+    rows: list[ResponseRow],
+    policy: PolicyConfig,
+) -> list[PolicyResult]:
+    pairs, excluded = paired_rows(rows, policy)
+
+    ids = list(pairs)
+    texts = []
+
+    for small, _ in pairs.values():
+        q = small.question
+
+        text = render_prompt(
+            q.question,
+            q.choices,
+            version=policy.version,
+        )
+
+        if prompt_digest(text) != q.rendered_prompt_digest:
+            raise ValueError("Prompt mismatch")
+
+        texts.append(text)
+
+    probabilities = policy.pipeline.predict_proba(texts)[:, 1]
+
+    ml = {
+        k
+        for k, p in zip(ids, probabilities, strict=True)
+        if policy.threshold is not None and choose_small(p, policy.threshold)
+    }
+
+    rule = {
+        k
+        for k, text in zip(ids, texts, strict=True)
+        if rule_small(text, policy.word_limit)
+    }
+
+    oracle = {k for k, (a, b) in pairs.items() if oracle_small(a, b)}
+
+    baseline = [b for _, b in pairs.values()]
+
+    answers = {k: (outcome(a)[0], outcome(b)[0]) for k, (a, b) in pairs.items()}
+
+    def evaluate(name, routes, seed=None):
+        selected = [a if k in routes else b for k, (a, b) in pairs.items()]
+
+        latencies = sorted(r.attempt.result.latency_ms for r in selected)
+
+        wrong_small = sum(k in routes and not a and b for k, (a, b) in answers.items())
+
+        wrong_strong = sum(
+            k not in routes and a and not b for k, (a, b) in answers.items()
+        )
+
+        n = len(ids)
+
+        return PolicyResult(
+            name=name,
+            metrics=summarize(selected, baseline),
+            small_rate=len(routes) / n,
+            incorrect_rate=(wrong_small + wrong_strong) / n,
+            wrong_small=wrong_small,
+            wrong_strong=wrong_strong,
+            mean_ms=fmean(latencies),
+            p95_ms=latencies[ceil(0.95 * n) - 1],
+            seed=seed,
+            excluded=excluded,
+        )
+
+    results = [
+        evaluate("small", set(ids)),
+        evaluate("strong", set()),
+        evaluate("rule", rule),
+        evaluate("ml", ml),
+        evaluate("oracle", oracle),
+    ]
+
+    for seed in range(policy.seed, policy.seed + 100):
+        routes = random_routes(
+            ids,
+            len(ml),
+            seed,
+        )
+
+        results.append(evaluate("random", routes, seed))
+
+    return results

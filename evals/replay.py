@@ -1,8 +1,12 @@
 from dataclasses import dataclass
+from hashlib import sha256
 from math import ceil
 from random import Random
 from statistics import fmean
 
+from app.config import Settings
+from app.observability.events import TraceEvent
+from app.observability.langfuse import export_scores
 from app.routing.artifacts import PolicyConfig
 from app.routing.policies import choose_small, rule_small
 from evals.contracts import ResponseRow
@@ -240,3 +244,39 @@ def replay(
         evaluate(name, routes, seed)
         for name, routes, seed in _routes(pairs, texts, probabilities, policy)
     ]
+
+
+async def export_replay_scores(
+    rows: list[ResponseRow],
+    policy: PolicyConfig,
+    settings: Settings,
+    *,
+    split="validation",
+) -> int:
+    """Explicitly publish only scored, priced ML decisions from a frozen replay."""
+    if not settings.langfuse_enabled or policy.threshold is None:
+        return 0
+    pairs, _, _, probabilities = prepare(rows, policy, split=split)
+    scores = []
+    for (small, strong), probability in zip(pairs.values(), probabilities, strict=True):
+        use_small = choose_small(probability, policy.threshold)
+        row = small if use_small else strong
+        attempt = row.attempt
+        identity = (
+            f"{attempt.run_id}|{split}|{row.question.question_id}|"
+            f"{attempt.request_id}|{policy.threshold}"
+        )
+        event = TraceEvent(
+            event="replay",
+            request_id=sha256(identity.encode()).hexdigest()[:32],
+            mode=settings.mode,
+            split=split,
+            strategy="intelligent",
+            selected_role="small" if use_small else "strong",
+            confidence=float(probability),
+            threshold=policy.threshold,
+            provider=attempt.model.provider,
+            model_id=attempt.model.model_id,
+        )
+        scores.append((event, outcome(row)[0]))
+    return await export_scores(settings, scores)

@@ -35,6 +35,13 @@ class Settings(BaseSettings):
         description="Bearer token for the HTTP gateway. Offline commands do not need it.",
     )
     live_enabled: bool = False
+    langfuse_enabled: bool = False
+    langfuse_base_url: str | None = None
+    langfuse_project_id: str | None = None
+    langfuse_secret_key: SecretStr | None = Field(
+        default=None, repr=False, exclude=True
+    )
+    langfuse_timeout_s: FiniteFloat = Field(default=1.0, gt=0, le=5)
     groq_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     openrouter_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     groq_endpoint: str = GROQ_ENDPOINT

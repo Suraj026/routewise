@@ -10,9 +10,11 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from mangum import Mangum
+from starlette.background import BackgroundTasks
 
 from app.config import Settings, load_settings
-from app.observability.tracing import record
+from app.observability.langfuse import export_trace
+from app.observability.tracing import record, trace_events
 from app.providers.runtime import runtime_settings
 from app.routing.gateway import Gateway, RoutingUnavailable
 from app.schemas import ChatRequest, ChatResponse, ErrorResponse, ProviderError
@@ -93,13 +95,14 @@ def create_app(settings: Settings) -> FastAPI:
         request.state.deadline = start + settings.request_timeout_s
         request_id = request.state.request_id = uuid4().hex
         endpoint = ENDPOINTS.get(request.scope["path"], "other")
+        batch = [] if settings.langfuse_enabled else None
+        token = trace_events.set(batch)
         record(settings, request_id, "request", endpoint=endpoint)
         outcome = {"status_code": 500}
         try:
             response = await authenticate(request, call_next)
             outcome = {"status_code": response.status_code}
             response.headers["X-Request-ID"] = request_id
-            return response
         except asyncio.CancelledError:
             outcome = {"failure": "cancelled"}
             raise
@@ -113,6 +116,15 @@ def create_app(settings: Settings) -> FastAPI:
                 duration_ms=(loop.time() - start) * 1000,
                 **getattr(request.state, "summary", {}),
             )
+            trace_events.reset(token)
+        if batch and getattr(request.state, "authorized", False):
+            # Send after the response body, still inside the Lambda invocation.
+            tasks = BackgroundTasks()
+            if response.background is not None:
+                tasks.add_task(response.background)
+            tasks.add_task(export_trace, settings, batch, request.state.deadline)
+            response.background = tasks
+        return response
 
     async def authenticate(request: Request, call_next):
         if request.scope["scheme"] != "https" and (
@@ -127,6 +139,7 @@ def create_app(settings: Settings) -> FastAPI:
                     return _error(request, 503)
                 if error:
                     return _error(request, error)
+                request.state.authorized = True
                 if request.method == "POST":
                     size = request.headers.get("content-length", "0")
                     if not size.isascii() or not size.isdecimal() or len(size) > 10:

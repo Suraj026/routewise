@@ -154,7 +154,7 @@ The gateway checks the [bearer header](https://www.rfc-editor.org/rfc/rfc6750.ht
 
 At the default `ROUTEWISE_LOG_LEVEL=INFO`, the gateway writes JSON events to standard output. Match `request_id` to the response header to follow a request through routing, cache lookup, provider attempts and completion. Cache hits have no provider attempt. Count costs once using the completion event and check `cost_complete` before treating the amount as a total. Missing token counts mean usage is unknown.
 
-The events exclude prompts, answers, reasoning, headers, query strings and raw errors. The command above also disables Uvicorn's separate access log. A background writer can drop events if its 512-event queue fills, the output stream fails or the process exits. Langfuse export and the CloudWatch dashboard are still planned.
+The events exclude prompts, answers, reasoning, headers, query strings and raw errors. The command above also disables Uvicorn's separate access log. A background writer can drop events if its 512-event queue fills, the output stream fails or the process exits.
 
 Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. The gateway rejects chat bodies over 32 KiB with `413`.
 
@@ -171,6 +171,20 @@ In fixture and local modes, each gateway process keeps up to 1,024 entries in me
 | `routewise-auto` | Run the trained classifier on the exact final user message. Choose the lower-cost model at a predicted probability of at least 0.75. |
 
 At startup the gateway checks the trusted policy digest, model checksum, package versions and configured model pair. With the verified study bundle the two model IDs correspond to Qwen3 235B and GPT-OSS 120B. The local Joblib file is excluded from Git. If it is missing or incompatible, `GET /health` returns `router_available: false`, `GET /models` lists the four baselines and `routewise-auto` returns `503`. Invalid chat requests, including streaming, return `400`.
+
+### Optional Langfuse tracing
+
+Export is off by default. Test the integration with a mock Langfuse receiver, without credentials or network access.
+
+```bash
+uv run --no-sync python -m pytest -q tests/test_observability.py tests/test_langfuse.py
+```
+
+To send traces to your own project, set `ROUTEWISE_LANGFUSE_BASE_URL` to its [regional HTTPS origin](https://langfuse.com/docs/api-and-data-platform/features/public-api), set `ROUTEWISE_LANGFUSE_PROJECT_ID` and `ROUTEWISE_LANGFUSE_SECRET_KEY` privately, then set `ROUTEWISE_LANGFUSE_ENABLED=true` and restart the gateway. This sends metadata even in fixture mode. Model access remains a separate opt-in.
+
+Run the local chat example twice. Look up each response's `X-Request-ID` as the trace ID in Langfuse. Each [OpenTelemetry trace](https://langfuse.com/integrations/native/opentelemetry) shows the route and cache lookup. Only actual attempts create generation spans. A fallback adds a second generation. Usage and estimated cost are included when available. The gateway sends one batch after the response body, within the remaining request budget and `ROUTEWISE_LANGFUSE_TIMEOUT_S` (default 1 second). Failed or late exports are dropped without retrying. The console log level does not filter traces.
+
+Training, replay and report commands stay offline. For a separate [score export](https://langfuse.com/docs/evaluation/evaluation-methods/scores-via-sdk), call `await evals.replay.export_replay_scores(rows, policy, settings, split="validation")` with a single split and the frozen policy. This sends one evaluator trace and one boolean correctness score per eligible ML decision. It skips incomplete, failed or unpriced pairs and returns the number accepted before the first export failure. Stable IDs link scores to replay rows without sending questions, answers or raw row IDs.
 
 ### Live gateway configuration
 
@@ -222,7 +236,7 @@ flowchart TD
     H --> O
 ```
 
-The benchmark bypasses caching and fallback so every label belongs to the requested model. The local gateway uses the frozen router and an in-memory cache. The planned AWS deployment will use DynamoDB. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and CloudWatch metrics will use correlation IDs with prompt logging off by default.
+The benchmark bypasses caching and fallback so every label belongs to the requested model. The local gateway uses the frozen router and an in-memory cache. The planned AWS deployment will use DynamoDB. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and JSON logs share a request ID. The CloudWatch dashboard is planned.
 
 Terraform deployment and teardown will follow local validation and explicit approval. No provisioning is part of local setup.
 

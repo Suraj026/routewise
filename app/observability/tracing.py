@@ -1,4 +1,5 @@
 import logging
+from contextvars import ContextVar
 from queue import Full, Queue
 from threading import Lock, Thread
 
@@ -8,6 +9,11 @@ from app.observability.events import EventName, TraceEvent
 _pending: Queue[TraceEvent] = Queue(maxsize=512)
 _start = Lock()
 _worker: Thread | None = None
+# FastAPI copies the request context into its endpoint task. Both tasks append
+# to this one request's list, independently of the console logging threshold.
+trace_events: ContextVar[list[TraceEvent] | None] = ContextVar(
+    "trace_events", default=None
+)
 
 
 def _write(line: str) -> None:
@@ -19,7 +25,7 @@ def _drain() -> None:
         event = _pending.get()
         try:
             _write(event.model_dump_json(exclude_none=True))
-        except Exception: 
+        except Exception:  # noqa: BLE001, S112 - never log a writer's own errors
             continue
         finally:
             _pending.task_done()
@@ -46,15 +52,17 @@ def record(settings: Settings, request_id: str, event: EventName, **fields) -> N
             level = "ERROR"
         elif status >= 400 or fields.get("failure"):
             level = "WARNING"
+        item = TraceEvent(
+            event=event,
+            request_id=request_id,
+            mode=settings.mode,
+            level=level,
+            **fields,
+        )
+        batch = trace_events.get()
+        if batch is not None:
+            batch.append(item)
         if logging.getLevelName(level) >= logging.getLevelName(settings.log_level):
-            emit(
-                TraceEvent(
-                    event=event,
-                    request_id=request_id,
-                    mode=settings.mode,
-                    level=level,
-                    **fields,
-                )
-            )
-    except Exception:  
+            emit(item)
+    except Exception:  # noqa: BLE001 - telemetry must not break inference
         return

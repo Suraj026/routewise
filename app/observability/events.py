@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas import CacheStatus, FailureCategory, ProviderName
 
-EventName = Literal["request", "routing", "cache", "attempt", "completion"]
+EventName = Literal["request", "routing", "cache", "attempt", "completion", "replay"]
 
 
 class TraceEvent(BaseModel):
@@ -19,6 +19,7 @@ class TraceEvent(BaseModel):
     timestamp: datetime = Field(default_factory=lambda: datetime.now(UTC))
     level: Literal["INFO", "WARNING", "ERROR"] = "INFO"
     mode: Literal["fixture", "local", "aws"] = "fixture"
+    split: Literal["validation", "test"] | None = None
     endpoint: Literal["health", "models", "chat", "other"] | None = None
     status_code: int | None = Field(default=None, ge=100, le=599)
     duration_ms: float | None = Field(default=None, ge=0)

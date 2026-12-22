@@ -72,7 +72,7 @@ def _ordered_rows(rows, dataset, rng):
         buckets = [bucket for bucket in buckets if bucket]
 
 
-def _question(dataset, revision, source, index, row, split, digest):
+def _question(dataset, revision, source, index, row, split, digest, template_version):
     stem = row["question"]
     answer = row["answer"]
     choices = None
@@ -99,7 +99,9 @@ def _question(dataset, revision, source, index, row, split, digest):
         choices=choices,
         ground_truth=label,
         content_digest=digest,
-        rendered_prompt_digest=prompt_digest(render_prompt(stem, choices)),
+        rendered_prompt_digest=prompt_digest(
+            render_prompt(stem, choices, version=template_version)
+        ),
     )
 
 
@@ -111,7 +113,12 @@ def _validate_settings(seed: int, size: int) -> None:
 
 
 def sample_manifest(
-    pools: dict, revisions: dict, *, seed: int, size: int
+    pools: dict,
+    revisions: dict,
+    *,
+    seed: int,
+    size: int,
+    template_version: str = TEMPLATE_VERSION,
 ) -> list[Question]:
     """Build the full allocation first so reducing size never moves a question."""
     _validate_settings(seed, size)
@@ -142,7 +149,14 @@ def sample_manifest(
 
                 selected.append(
                     _question(
-                        dataset, revisions[dataset], source, index, row, split, digest
+                        dataset,
+                        revisions[dataset],
+                        source,
+                        index,
+                        row,
+                        split,
+                        digest,
+                        template_version,
                     )
                 )
 
@@ -166,7 +180,9 @@ def sample_manifest(
     return result
 
 
-def build_manifest(seed: int, size: int) -> list[Question]:
+def build_manifest(
+    seed: int, size: int, *, template_version: str = TEMPLATE_VERSION
+) -> list[Question]:
     """Read only the pinned local files, preserving original source indices."""
     _validate_settings(seed, size)
     pools = {}
@@ -180,7 +196,9 @@ def build_manifest(seed: int, size: int) -> list[Question]:
             raise ValueError(f"Source checksum mismatch for {path}")
         pools[dataset, split] = pq.read_table(pa.BufferReader(raw)).to_pylist()
 
-    return sample_manifest(pools, SOURCE_REVISIONS, seed=seed, size=size)
+    return sample_manifest(
+        pools, SOURCE_REVISIONS, seed=seed, size=size, template_version=template_version
+    )
 
 
 def _directory(run_id: str) -> Path:
@@ -194,13 +212,19 @@ def _digest(inputs: dict) -> str:
     return sha256(canonical.encode()).hexdigest()
 
 
-def freeze_manifest(run_id: str, *, seed: int = 42, size: int = 500) -> str:
+def freeze_manifest(
+    run_id: str,
+    *,
+    seed: int = 42,
+    size: int = 500,
+    template_version: str = TEMPLATE_VERSION,
+) -> str:
     """Publish a complete run directory once and return its experiment digest."""
     target = _directory(run_id)
     if target.exists():
         raise FileExistsError(f"Manifest already exists at {target}")
 
-    rows = build_manifest(seed, size)
+    rows = build_manifest(seed, size, template_version=template_version)
     target.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=target.parent) as staging:
         folder = Path(staging)
@@ -223,7 +247,7 @@ def freeze_manifest(run_id: str, *, seed: int = 42, size: int = 500) -> str:
             "seed": seed,
             "size": size,
             "source_revisions": SOURCE_REVISIONS,
-            "template_version": TEMPLATE_VERSION,
+            "template_version": template_version,
             "splits": splits,
         }
         digest = _digest(inputs)
@@ -278,8 +302,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--size", type=int, choices=(300, 500), default=500)
+    parser.add_argument(
+        "--template-version", choices=("v1", "v2"), default=TEMPLATE_VERSION
+    )
     args = parser.parse_args(argv)
-    digest = freeze_manifest(args.run_id, seed=args.seed, size=args.size)
+    digest = freeze_manifest(
+        args.run_id,
+        seed=args.seed,
+        size=args.size,
+        template_version=args.template_version,
+    )
     print(f"Saved {args.size} question IDs in {_directory(args.run_id)}")
     print(f"Manifest digest {digest}")
 

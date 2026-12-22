@@ -22,6 +22,7 @@ from evals.manifest import load_split
 from evals.prompts import build_request
 from evals.store import (
     MAX_ATTEMPTS,
+    BudgetExceeded,
     RetryDeferred,
     RunStore,
     UnresolvedAttempt,
@@ -91,6 +92,14 @@ async def _dispatch(
         )
 
 
+def _check_allowance(
+    result: Generation | ProviderFailure, allowance: int | None
+) -> None:
+    actual = result.usage.input_tokens
+    if allowance is not None and actual is not None and actual > allowance:
+        raise BudgetExceeded("Reported input exceeded the reservation allowance")
+
+
 async def _collect_cell(
     store: RunStore,
     question: Question,
@@ -101,12 +110,15 @@ async def _collect_cell(
     seed: int,
     attempt_timeout_s: float,
     cell_timeout_s: float,
+    allowance: int | None,
 ) -> None:
-    """Count once, then reserve and persist each individual dispatch."""
+    """Use an explicit allowance or count once before reserving each dispatch."""
     deadline = monotonic() + cell_timeout_s
     await _wait_until(store.ready_at(model), deadline)
-    async with timeout(min(attempt_timeout_s, deadline - monotonic())):
-        count = await provider.count_tokens(request, model)
+    count = allowance
+    if count is None:
+        async with timeout(min(attempt_timeout_s, deadline - monotonic())):
+            count = await provider.count_tokens(request, model)
     if type(count) is not int or count <= 0:
         raise ValueError("Missing or invalid input token count")
     interval = limits.interval(count + request.max_tokens) if limits else 0
@@ -146,7 +158,12 @@ async def _collect_cell(
                 ready = retry_at
 
         store.finish(attempt.request_id, result, retry_at=retry_at, ready_at=ready)
-        if isinstance(result, ProviderFailure) and result.category in {"auth", "quota"}:
+        _check_allowance(result, allowance)
+        if isinstance(result, ProviderFailure) and result.category in {
+            "auth",
+            "quota",
+            "invalid_request",
+        }:
             raise ProviderError(result)
         if retry_at is None:
             return
@@ -204,6 +221,7 @@ async def collect(
             raise UnresolvedAttempt(
                 f"Reconcile request {prior.request_id} before replay"
             )
+        _check_allowance(prior.result, run.input_reservation_tokens)
     completed = {
         (r.question.question_id, r.attempt.model.provider, r.attempt.model.model_id)
         for r in read_matrix(run.run_id)
@@ -226,4 +244,5 @@ async def collect(
                 run.seed,
                 attempt_timeout_s,
                 cell_timeout_s,
+                run.input_reservation_tokens,
             )

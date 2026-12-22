@@ -111,7 +111,7 @@ def test_experiment(run):
         {"endpoint_ids": {}},
         {"endpoint_ids": {"fixture": "https://example.com"}},
         {"source_revisions": {"gsm8k": "rev2"}},
-        {"max_tokens": {"mmlu": 1025, "gsm8k": 10}},
+        {"max_tokens": {"mmlu": 2049, "gsm8k": 10}},
         {"api_key": "unexpected"},
     ],
 )

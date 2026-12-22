@@ -273,3 +273,29 @@ def test_interrupted_write_leaves_no_partial_run(local_sources, monkeypatch):
     assert (
         len(manifest.load_split("interrupted", "pilot", expected_digest=digest)) == 50
     )
+
+
+def test_revised_prompts_preserve_all_assignments(local_sources):
+    original = manifest.freeze_manifest("original")
+    manifest.main(["--run-id", "revised", "--template-version", "v2"])
+    root = Path("data/manifests")
+    old, new = [
+        json.loads((root / name / "manifest.json").read_bytes())
+        for name in ("original", "revised")
+    ]
+    assert new["inputs"]["template_version"] == "v2"
+    assert new["manifest_digest"] != original
+    for split in manifest.COUNTS:
+        assert (
+            old["inputs"]["splits"][split]["ids"]
+            == new["inputs"]["splits"][split]["ids"]
+        )
+    assert not (root / "revised/test.jsonl").exists()
+    before = manifest.load_split("original", "pilot", expected_digest=original)
+    after = manifest.load_split(
+        "revised", "pilot", expected_digest=new["manifest_digest"]
+    )
+    for a, b in zip(before, after, strict=True):
+        digest = prompt_digest(render_prompt(a.question, a.choices, version="v2"))
+        assert digest != a.rendered_prompt_digest
+        assert a.model_copy(update={"rendered_prompt_digest": digest}) == b

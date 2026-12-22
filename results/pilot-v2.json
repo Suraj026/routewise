@@ -1,0 +1,365 @@
+{
+  "collection": {
+    "attempts": 150,
+    "budget_usd": "10",
+    "committed_usd": "0.01336802",
+    "estimated_usd": "0.01336802",
+    "last_dispatch": "2026-12-22T06:33:28.429735+00:00",
+    "outcomes": {
+      "failed": 2,
+      "success": 148
+    },
+    "pending": 0,
+    "region": "us-west-2",
+    "run_id": "pilot-oregon-v2",
+    "started_at": "2026-12-22T06:29:30.180093+00:00",
+    "state": "complete",
+    "terminal_rows": 150,
+    "unknown_cost_attempts": 0,
+    "upstream_ids": 150
+  },
+  "decision": {
+    "common_count": 48,
+    "common_digest": "024a2811fcd85a3c694071cc25482c674c7dbf4d7292e7f04b89ffb2db56c5ee",
+    "comparisons": [
+      {
+        "by_dataset": {
+          "gsm8k": {
+            "accuracy_gap": 0.28,
+            "count": 25,
+            "small_only_correct": 0,
+            "strong_only_correct": 7
+          },
+          "mmlu": {
+            "accuracy_gap": 0.13043478260869565,
+            "count": 23,
+            "small_only_correct": 0,
+            "strong_only_correct": 3
+          }
+        },
+        "cost_reduction": "0.7088359000642699664006378184",
+        "overall": {
+          "accuracy_gap": 0.20833333333333334,
+          "count": 48,
+          "small_only_correct": 0,
+          "strong_only_correct": 10
+        },
+        "rank": 1,
+        "reasons": [],
+        "small": {
+          "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "provider": "bedrock"
+        },
+        "strong": {
+          "model_id": "openai.gpt-oss-120b-1:0",
+          "provider": "bedrock"
+        }
+      },
+      {
+        "by_dataset": {
+          "gsm8k": {
+            "accuracy_gap": 0.28,
+            "count": 25,
+            "small_only_correct": 0,
+            "strong_only_correct": 7
+          },
+          "mmlu": {
+            "accuracy_gap": 0.043478260869565216,
+            "count": 23,
+            "small_only_correct": 0,
+            "strong_only_correct": 1
+          }
+        },
+        "cost_reduction": "0.4894770326287590686952775741",
+        "overall": {
+          "accuracy_gap": 0.16666666666666666,
+          "count": 48,
+          "small_only_correct": 0,
+          "strong_only_correct": 8
+        },
+        "rank": 2,
+        "reasons": [],
+        "small": {
+          "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "provider": "bedrock"
+        },
+        "strong": {
+          "model_id": "openai.gpt-oss-20b-1:0",
+          "provider": "bedrock"
+        }
+      },
+      {
+        "by_dataset": {
+          "gsm8k": {
+            "accuracy_gap": 0.0,
+            "count": 25,
+            "small_only_correct": 0,
+            "strong_only_correct": 0
+          },
+          "mmlu": {
+            "accuracy_gap": 0.08695652173913043,
+            "count": 23,
+            "small_only_correct": 0,
+            "strong_only_correct": 2
+          }
+        },
+        "cost_reduction": "0.4296748265117679122023446335",
+        "overall": {
+          "accuracy_gap": 0.041666666666666664,
+          "count": 48,
+          "small_only_correct": 0,
+          "strong_only_correct": 2
+        },
+        "rank": null,
+        "reasons": [
+          "insufficient_accuracy_gap"
+        ],
+        "small": {
+          "model_id": "openai.gpt-oss-20b-1:0",
+          "provider": "bedrock"
+        },
+        "strong": {
+          "model_id": "openai.gpt-oss-120b-1:0",
+          "provider": "bedrock"
+        }
+      }
+    ],
+    "config_digest": "009238e87ad48d848535a0bca315fabe30051ef14a70651ace4633e6d45099b6",
+    "models": [
+      {
+        "by_dataset": {
+          "gsm8k": {
+            "accuracy": 1.0,
+            "common_count": 25,
+            "correct": 25,
+            "cost_usd": "0.00291975",
+            "coverage": 1.0,
+            "errors": {},
+            "format_rate": 1.0,
+            "input_tokens": 4365,
+            "malformed": 0,
+            "mean_latency_ms": 1528.0965170799934,
+            "missing": 0,
+            "output_tokens": 3775,
+            "p95_latency_ms": 3468.029377999983,
+            "received": 25,
+            "scored_accuracy": 1.0,
+            "scored_count": 25,
+            "successful": 25,
+            "truncated": 0,
+            "unpriced": 0
+          },
+          "mmlu": {
+            "accuracy": 1.0,
+            "common_count": 23,
+            "correct": 23,
+            "cost_usd": "0.00322620",
+            "coverage": 1.0,
+            "errors": {},
+            "format_rate": 1.0,
+            "input_tokens": 5552,
+            "malformed": 0,
+            "mean_latency_ms": 2153.977607439988,
+            "missing": 0,
+            "output_tokens": 3989,
+            "p95_latency_ms": 4780.475572,
+            "received": 25,
+            "scored_accuracy": 1.0,
+            "scored_count": 23,
+            "successful": 25,
+            "truncated": 0,
+            "unpriced": 0
+          }
+        },
+        "model": {
+          "model_id": "openai.gpt-oss-120b-1:0",
+          "provider": "bedrock"
+        },
+        "overall": {
+          "accuracy": 1.0,
+          "common_count": 48,
+          "correct": 48,
+          "cost_usd": "0.00614595",
+          "coverage": 1.0,
+          "errors": {},
+          "format_rate": 1.0,
+          "input_tokens": 9917,
+          "malformed": 0,
+          "mean_latency_ms": 1841.0370622599908,
+          "missing": 0,
+          "output_tokens": 7764,
+          "p95_latency_ms": 4114.786332999984,
+          "received": 50,
+          "scored_accuracy": 1.0,
+          "scored_count": 48,
+          "successful": 50,
+          "truncated": 0,
+          "unpriced": 0
+        },
+        "quota_verified": true
+      },
+      {
+        "by_dataset": {
+          "gsm8k": {
+            "accuracy": 1.0,
+            "common_count": 25,
+            "correct": 25,
+            "cost_usd": "0.00150195",
+            "coverage": 1.0,
+            "errors": {},
+            "format_rate": 1.0,
+            "input_tokens": 4365,
+            "malformed": 0,
+            "mean_latency_ms": 1674.6058551600026,
+            "missing": 0,
+            "output_tokens": 3988,
+            "p95_latency_ms": 4594.995355000037,
+            "received": 25,
+            "scored_accuracy": 1.0,
+            "scored_count": 25,
+            "successful": 25,
+            "truncated": 0,
+            "unpriced": 0
+          },
+          "mmlu": {
+            "accuracy": 0.9130434782608695,
+            "common_count": 23,
+            "correct": 21,
+            "cost_usd": "0.00200324",
+            "coverage": 0.92,
+            "errors": {
+              "invalid_response": 2
+            },
+            "format_rate": 1.0,
+            "input_tokens": 5552,
+            "malformed": 0,
+            "mean_latency_ms": 1910.9097957826023,
+            "missing": 0,
+            "output_tokens": 5382,
+            "p95_latency_ms": 3481.6345130000173,
+            "received": 25,
+            "scored_accuracy": 0.9130434782608695,
+            "scored_count": 23,
+            "successful": 23,
+            "truncated": 0,
+            "unpriced": 0
+          }
+        },
+        "model": {
+          "model_id": "openai.gpt-oss-20b-1:0",
+          "provider": "bedrock"
+        },
+        "overall": {
+          "accuracy": 0.9583333333333334,
+          "common_count": 48,
+          "correct": 46,
+          "cost_usd": "0.00350519",
+          "coverage": 0.96,
+          "errors": {
+            "invalid_response": 2
+          },
+          "format_rate": 1.0,
+          "input_tokens": 9917,
+          "malformed": 0,
+          "mean_latency_ms": 1787.8348267083318,
+          "missing": 0,
+          "output_tokens": 9370,
+          "p95_latency_ms": 4594.995355000037,
+          "received": 50,
+          "scored_accuracy": 0.9583333333333334,
+          "scored_count": 48,
+          "successful": 48,
+          "truncated": 0,
+          "unpriced": 0
+        },
+        "quota_verified": true
+      },
+      {
+        "by_dataset": {
+          "gsm8k": {
+            "accuracy": 0.72,
+            "common_count": 25,
+            "correct": 18,
+            "cost_usd": "0.00077770",
+            "coverage": 1.0,
+            "errors": {},
+            "format_rate": 0.96,
+            "input_tokens": 2955,
+            "malformed": 1,
+            "mean_latency_ms": 798.0769928399923,
+            "missing": 0,
+            "output_tokens": 145,
+            "p95_latency_ms": 981.9393430000218,
+            "received": 25,
+            "scored_accuracy": 0.72,
+            "scored_count": 25,
+            "successful": 25,
+            "truncated": 0,
+            "unpriced": 0
+          },
+          "mmlu": {
+            "accuracy": 0.8695652173913043,
+            "common_count": 23,
+            "correct": 20,
+            "cost_usd": "0.00101178",
+            "coverage": 1.0,
+            "errors": {},
+            "format_rate": 1.0,
+            "input_tokens": 4231,
+            "malformed": 0,
+            "mean_latency_ms": 497.88754500000323,
+            "missing": 0,
+            "output_tokens": 92,
+            "p95_latency_ms": 688.6501070000577,
+            "received": 25,
+            "scored_accuracy": 0.8695652173913043,
+            "scored_count": 23,
+            "successful": 25,
+            "truncated": 0,
+            "unpriced": 0
+          }
+        },
+        "model": {
+          "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "provider": "bedrock"
+        },
+        "overall": {
+          "accuracy": 0.7916666666666666,
+          "common_count": 48,
+          "correct": 38,
+          "cost_usd": "0.00178948",
+          "coverage": 1.0,
+          "errors": {},
+          "format_rate": 0.98,
+          "input_tokens": 7186,
+          "malformed": 1,
+          "mean_latency_ms": 647.9822689199978,
+          "missing": 0,
+          "output_tokens": 237,
+          "p95_latency_ms": 977.4758500000189,
+          "received": 50,
+          "scored_accuracy": 0.7916666666666666,
+          "scored_count": 48,
+          "successful": 50,
+          "truncated": 0,
+          "unpriced": 0
+        },
+        "quota_verified": true
+      }
+    ],
+    "ranking_version": "v1",
+    "run_id": "pilot-oregon-v2",
+    "selected": {
+      "small": {
+        "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+        "provider": "bedrock"
+      },
+      "strong": {
+        "model_id": "openai.gpt-oss-120b-1:0",
+        "provider": "bedrock"
+      }
+    },
+    "stop_reason": null,
+    "synthetic": false
+  }
+}

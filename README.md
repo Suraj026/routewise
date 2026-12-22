@@ -1,6 +1,6 @@
 # RouteWise
 
-RouteWise is an LLM gateway project that asks when a smaller model can answer a question well enough to skip a more expensive model. The experiment will compare routing policies on the same questions, then test latency and reliability separately through a live API.
+RouteWise is an LLM gateway project that asks when a lower-cost model can answer a question well enough to skip a more expensive model. The experiment will compare routing policies on the same questions, then test latency and reliability separately through a live API.
 
 **Research target** — Retain at least 95% of the stronger model's accuracy while reducing estimated inference cost by 20–40% relative to always using that model.
 
@@ -9,7 +9,7 @@ RouteWise is an LLM gateway project that asks when a smaller model can answer a 
 | Phase | Goal | Status |
 | --- | --- | --- |
 | 1 · Local setup | Make development and testing reproducible with validated configuration, locked dependencies and CI. | Complete |
-| 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | In progress |
+| 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Planned |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Planned |
 | 5 · Observability | Use Langfuse traces and CloudWatch metrics to track routing decisions, latency, cost and failures. | Planned |
@@ -28,7 +28,7 @@ uv run --no-sync ruff format --check app evals tests
 uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov-report=term-missing
 ```
 
-The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads. Model accuracy, latency and cost savings remain unmeasured.
+The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads. The pilot screens model pairs. Held-out routing quality and cost savings remain unmeasured.
 
 ### Reproduce the question manifests
 
@@ -137,7 +137,7 @@ The planned authenticated endpoints are `POST /v1/chat/completions`, `GET /healt
 
 ### Select a pair
 
-The planned Amazon Bedrock pilot runs the same 25 [MMLU](https://huggingface.co/datasets/cais/mmlu) and 25 [GSM8K](https://huggingface.co/datasets/openai/gsm8k) questions against three candidates. That is 150 planned calls before retries. The candidate IDs live in [app/config.py](app/config.py).
+The Amazon Bedrock pilot runs the same 25 [MMLU](https://huggingface.co/datasets/cais/mmlu) and 25 [GSM8K](https://huggingface.co/datasets/openai/gsm8k) questions against three candidates. That is 150 planned calls before retries. The candidate IDs live in [app/config.py](app/config.py).
 
 | Candidate | Configured Bedrock model ID |
 | --- | --- |
@@ -146,6 +146,52 @@ The planned Amazon Bedrock pilot runs the same 25 [MMLU](https://huggingface.co/
 | Qwen3 235B A22B | `qwen.qwen3-235b-a22b-2507-v1:0` |
 
 Before any live run, verify regional access, quotas, prices, remaining account time and an explicit spending limit. Compare all candidates on at least 45 common scored and priced questions. A pair needs at least 95% valid final formats per model among successful completions, a cheaper small model and a strong-model accuracy advantage of at least 10 percentage points. Record a failed selection if no pair qualifies.
+
+### Run and verify the revised Bedrock pilot
+
+The revised pilot selected **Qwen3 235B** for the lower-cost route and **GPT-OSS 120B** for the strong route. Both completed all 50 requests. Two invalid GPT-OSS 20B responses left 48 common questions for screening. Qwen answered 38 correctly at an estimated $0.00178948 total on those questions. GPT-OSS 120B answered all 48 correctly at an estimated $0.00614595. The `small` alias reflects estimated cost on this workload. Qwen used just 237 output tokens across the 48 questions. The held-out evaluation will measure router savings.
+
+The first pilot found no eligible pair on 45 common questions. All five invalid GPT-OSS 20B responses used the full 1,024 output tokens. GPT-OSS 20B and Qwen missed the format requirement. The revised pilot repeats all 150 requests with the same question IDs, scoring rules and selection thresholds. It asks for one line containing only `Answer: <letter>` or `#### <number>`. Preserve the original `results/pilot.json` and `data/runs/pilot-oregon-v1.sqlite3` for comparison.
+
+The pilot uses Oregon (`us-west-2`) for all three models. The [Qwen3 model card](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-qwen-qwen3-235b-a22b-2507.html) lists in-region Bedrock Runtime support in Oregon. The same card and the [20B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-oss-20b.html) and [120B](https://docs.aws.amazon.com/bedrock/latest/userguide/model-card-openai-gpt-oss-120b.html) cards list CountTokens as unsupported. The experiment reserves 4,096 input tokens per request and sets a 2,048-token output ceiling. It stops on an observed input overrun. Only provider-reported usage counts toward measured cost estimates. Unknown usage retains the reservation. This local estimate cannot guarantee an AWS billing cap.
+
+From the repository root, create the revised manifest once from the pinned local files. Skip this step if `data/manifests/benchmark-500-v2` already exists.
+
+```bash
+uv run --no-sync python -m evals.manifest --run-id benchmark-500-v2 --size 500 --seed 42 --template-version v2
+```
+
+Check the estimate and local state. Before the first call, expect `pilot-oregon-v2` and `not_started`.
+
+```bash
+uv run --no-sync python -m evals.bedrock_pilot estimate
+uv run --no-sync python -m evals.bedrock_pilot status
+```
+
+Use the AWS SDK credential chain, for example a temporary session selected with `AWS_PROFILE`. Keep credentials outside the project. Check that the account's credits cover the intended usage. Review the [regional prices](https://aws.amazon.com/bedrock/pricing/) against [the reference snapshot](config/pricing.oregon.json). The read-only preflight checks the public regional AWS price list, [Free plan state](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_freetier_GetAccountPlanState.html), available credits, model access and applied request and token quotas. It won't invoke a model or prove that runtime invocation is authorized.
+
+```bash
+uv run --no-sync python -m evals.bedrock_pilot preflight
+```
+
+Preflight uses `freetier:GetAccountPlanState`, `bedrock:GetFoundationModelAvailability`, `bedrock:GetFoundationModel` and `servicequotas:ListServiceQuotas`. Live inference requires `bedrock:InvokeModel` for the three candidate models in Oregon. The verification command uses `cloudwatch:GetMetricStatistics`. No command creates AWS infrastructure, changes a subscription or requests a quota increase.
+
+**Only the following command starts billable inference.** Choose the run budget in USD after reviewing the estimate. This command repeats preflight. It runs 150 planned calls with up to three attempts per question and model. A budget below the projected amount can leave the run incomplete. Use one collector and keep the same budget, files and configuration on restart.
+
+```bash
+read -r -p "Approved pilot budget in USD: " PILOT_BUDGET
+uv run --no-sync python -m evals.bedrock_pilot run --live --budget-usd "$PILOT_BUDGET"
+```
+
+Check progress in a second terminal. Local status reads `data/runs/pilot-oregon-v2.sqlite3` and shows attempts, outcomes, unique upstream IDs, reserved costs and terminal rows. A terminal row can be a failure. A pending request during collection may still be running. After an interruption, reconcile pending requests before replay because AWS may already have processed them.
+
+```bash
+uv run --no-sync python -m evals.bedrock_pilot status
+uv run --no-sync python -m evals.bedrock_pilot verify
+uv run --no-sync python -m evals.bedrock_pilot report
+```
+
+Only `verify` in this block queries AWS. It reads [CloudWatch Invocations](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html) for each model during the local run window. Metrics can lag, include unrelated traffic and omit throttled requests. A null value means no datapoints were returned. The live command writes `results/pilot-v2.json` after all 150 terminal rows exist. The offline `report` command can regenerate it from the same ledger. Review the common count, format failures, truncation, cost, latency, pair disagreements and selected pair or stop reason before bulk collection. Keep the database and raw responses local.
 
 ### Keep evaluation separate from training
 

@@ -1,0 +1,41 @@
+[
+  {
+    "price_id": "oregon-oss20-20261221",
+    "model": {
+      "provider": "bedrock",
+      "model_id": "openai.gpt-oss-20b-1:0"
+    },
+    "region": "us-west-2",
+    "service_tier": "standard",
+    "input_usd_per_million": "0.07",
+    "output_usd_per_million": "0.30",
+    "source_url": "https://aws.amazon.com/bedrock/pricing/",
+    "captured_at": "2026-12-21T14:52:04Z"
+  },
+  {
+    "price_id": "oregon-oss120-20261221",
+    "model": {
+      "provider": "bedrock",
+      "model_id": "openai.gpt-oss-120b-1:0"
+    },
+    "region": "us-west-2",
+    "service_tier": "standard",
+    "input_usd_per_million": "0.15",
+    "output_usd_per_million": "0.60",
+    "source_url": "https://aws.amazon.com/bedrock/pricing/",
+    "captured_at": "2026-12-21T14:52:04Z"
+  },
+  {
+    "price_id": "oregon-qwen235-20261221",
+    "model": {
+      "provider": "bedrock",
+      "model_id": "qwen.qwen3-235b-a22b-2507-v1:0"
+    },
+    "region": "us-west-2",
+    "service_tier": "standard",
+    "input_usd_per_million": "0.22",
+    "output_usd_per_million": "0.88",
+    "source_url": "https://aws.amazon.com/bedrock/pricing/",
+    "captured_at": "2026-12-21T14:52:04Z"
+  }
+]

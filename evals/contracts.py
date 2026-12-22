@@ -21,7 +21,7 @@ Split = Literal["train", "validation", "test", "pilot"]
 Identifier = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]*$")]
 Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Text = Annotated[str, Field(pattern=r"\S")]
-TokenLimit = Annotated[int, Field(ge=1, le=1024)]
+TokenLimit = Annotated[int, Field(ge=1, le=2048)]
 
 
 class Question(BaseModel):
@@ -88,6 +88,10 @@ class Experiment(BaseModel):
     service_tier: Identifier
     temperature: float = Field(ge=0, le=1)
     max_tokens: dict[Dataset, TokenLimit]
+    # For models without CountTokens. Never use this as reported usage.
+    input_reservation_tokens: int | None = Field(
+        default=None, gt=0, exclude_if=lambda value: value is None
+    )
     template_version: Identifier
     extractor_version: Identifier
     price_snapshot_id: Identifier

@@ -68,7 +68,9 @@ def job(tmp_path, monkeypatch):
                 rendered_prompt_digest=prompt_digest(render_prompt(stem, None)),
             )
         )
-    monkeypatch.setattr(manifest, "build_manifest", lambda seed, size: rows)
+    monkeypatch.setattr(
+        manifest, "build_manifest", lambda seed, size, template_version: rows
+    )
     digest = manifest.freeze_manifest("questions")
     run = Experiment(
         run_id="experiment",
@@ -234,6 +236,37 @@ async def test_budget_stop_before_inference(job, provider):
         await runner.collect(**job)
     provider.complete.assert_not_called()
     assert reopen(job).history() == []
+
+
+async def test_reservation_is_not_reported_usage(job, provider):
+    job["run"].input_reservation_tokens = 4096
+    job["budget_usd"] = Decimal(1)
+    await runner.collect(**job)
+    provider.count_tokens.assert_not_called()
+    row = read_matrix("experiment")[0].to_record()
+    assert row["input_tokens"] == 20
+    assert row["estimated_cost"] == Decimal("0.000024")
+    job["run"].input_reservation_tokens = 2048
+    with pytest.raises(ValueError, match="mismatch"):
+        await runner.collect(**job)
+
+
+async def test_reservation_excess_stops_and_blocks_resume(job, provider):
+    job["run"].input_reservation_tokens = 19
+    for _ in range(2):
+        with pytest.raises(BudgetExceeded, match="allowance"):
+            await runner.collect(**job)
+    assert provider.complete.call_count == 1
+    assert read_matrix("experiment")[0].to_record()["input_tokens"] == 20
+
+
+async def test_reservation_counts_against_budget(job, provider):
+    job["run"].input_reservation_tokens = 4096
+    job["budget_usd"] = Decimal("0.004295")
+    with pytest.raises(BudgetExceeded):
+        await runner.collect(**job)
+    provider.complete.assert_not_called()
+    provider.count_tokens.assert_not_called()
 
 
 @pytest.mark.parametrize("value", [None, True, 0, -1])

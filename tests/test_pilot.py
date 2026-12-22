@@ -292,7 +292,9 @@ def test_reject_mixed_or_ambiguous_inputs(bad):
 async def test_runner_to_pilot(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     questions = [question(i) for i in range(50)]
-    monkeypatch.setattr(manifest, "build_manifest", lambda seed, size: questions)
+    monkeypatch.setattr(
+        manifest, "build_manifest", lambda seed, size, template_version: questions
+    )
     digest = manifest.freeze_manifest("sample")
     run = Experiment(
         run_id="pilot",

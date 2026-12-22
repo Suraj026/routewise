@@ -12,11 +12,13 @@ from fastapi.responses import JSONResponse
 from mangum import Mangum
 
 from app.config import Settings, load_settings
+from app.observability.tracing import record
 from app.providers.runtime import runtime_settings
 from app.routing.gateway import Gateway, RoutingUnavailable
 from app.schemas import ChatRequest, ChatResponse, ErrorResponse, ProviderError
 
 MAX_BODY_BYTES = 32 * 1024
+ENDPOINTS = {"/health": "health", "/models": "models", "/v1/chat/completions": "chat"}
 SETUP_ERRORS = (
     ValueError,
     OSError,
@@ -85,17 +87,40 @@ def create_app(settings: Settings) -> FastAPI:
         return None
 
     @app.middleware("http")
+    async def handle_request(request: Request, call_next):
+        loop = asyncio.get_running_loop()
+        start = loop.time()
+        request.state.deadline = start + settings.request_timeout_s
+        request_id = request.state.request_id = uuid4().hex
+        endpoint = ENDPOINTS.get(request.scope["path"], "other")
+        record(settings, request_id, "request", endpoint=endpoint)
+        outcome = {"status_code": 500}
+        try:
+            response = await authenticate(request, call_next)
+            outcome = {"status_code": response.status_code}
+            response.headers["X-Request-ID"] = request_id
+            return response
+        except asyncio.CancelledError:
+            outcome = {"failure": "cancelled"}
+            raise
+        finally:
+            record(
+                settings,
+                request_id,
+                "completion",
+                endpoint=endpoint,
+                **outcome,
+                duration_ms=(loop.time() - start) * 1000,
+                **getattr(request.state, "summary", {}),
+            )
+
     async def authenticate(request: Request, call_next):
-        # Authenticate before FastAPI reads or validates a chat body.
-        deadline = asyncio.get_running_loop().time() + settings.request_timeout_s
-        request.state.deadline = deadline
-        request.state.request_id = uuid4().hex
         if request.scope["scheme"] != "https" and (
             request.client is None or request.client.host not in {"127.0.0.1", "::1"}
         ):
             return _error(request, 400)
         try:
-            async with asyncio.timeout_at(deadline):
+            async with asyncio.timeout_at(request.state.deadline):
                 try:
                     error = await authorize(request)
                 except SETUP_ERRORS:
@@ -111,11 +136,9 @@ def create_app(settings: Settings) -> FastAPI:
                         or len(await request.body()) > MAX_BODY_BYTES
                     ):
                         return _error(request, 413)
-                response = await call_next(request)
+                return await call_next(request)
         except TimeoutError:
             return _error(request, 504)
-        response.headers["X-Request-ID"] = request.state.request_id
-        return response
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, exc: RequestValidationError):
@@ -141,9 +164,17 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/v1/chat/completions", response_model=ChatResponse)
     async def chat(request: Request, body: ChatRequest):
         try:
-            return await gateway.dispatch(
+            response = await gateway.dispatch(
                 body, request.state.request_id, deadline=request.state.deadline
             )
+            info = response.routing
+            request.state.summary = {
+                "cache_status": info.cache_status,
+                "fallback_used": info.fallback_used,
+                "estimated_cost_usd": info.estimated_cost_usd,
+                "cost_complete": info.cost_complete,
+            }
+            return response
         except RoutingUnavailable:
             return _error(request, 503)
         except TimeoutError:

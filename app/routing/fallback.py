@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 
 from app.config import Settings
+from app.observability.tracing import record
 from app.schemas import (
     ChatRequest,
     Generation,
@@ -28,20 +29,53 @@ async def generate_with_fallback(
         timeout_s = min(ceiling, deadline - start)
         if timeout_s <= 0:
             raise TimeoutError
-        async with asyncio.timeout_at(start + timeout_s):
-            answer = await complete(request, model, timeout_s, request_id=request_id)
-        # A blocking adapter can return late before the timer callback runs.
-        if loop.time() >= start + timeout_s:
-            raise TimeoutError
-        if answer.model != model:
-            raise ProviderError(
-                ProviderFailure(
-                    model=model,
-                    category="invalid_response",
-                    latency_ms=(loop.time() - start) * 1000,
+        details = {
+            "attempt": "primary" if model == primary else "fallback",
+            "provider": model.provider,
+            "model_id": model.model_id,
+        }
+        try:
+            async with asyncio.timeout_at(start + timeout_s):
+                answer = await complete(
+                    request, model, timeout_s, request_id=request_id
                 )
+            if loop.time() >= start + timeout_s:
+                raise TimeoutError
+            if answer.model != model:
+                raise ProviderError(
+                    ProviderFailure(
+                        model=model,
+                        category="invalid_response",
+                        latency_ms=(loop.time() - start) * 1000,
+                    )
+                )
+            details.update(
+                input_tokens=answer.usage.input_tokens,
+                output_tokens=answer.usage.output_tokens,
+                estimated_cost_usd=answer.estimated_cost_usd,
             )
-        return answer
+            return answer
+        except ProviderError as exc:
+            details.update(
+                failure=exc.failure.category,
+                input_tokens=exc.failure.usage.input_tokens,
+                output_tokens=exc.failure.usage.output_tokens,
+            )
+            raise
+        except TimeoutError:
+            details["failure"] = "timeout"
+            raise
+        except asyncio.CancelledError:
+            details["failure"] = "timeout" if loop.time() >= deadline else "cancelled"
+            raise
+        finally:
+            record(
+                settings,
+                request_id,
+                "attempt",
+                duration_ms=(loop.time() - start) * 1000,
+                **details,
+            )
 
     started = loop.time()
     try:

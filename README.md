@@ -14,7 +14,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | In progress |
-| 5 · Observability | Use Langfuse traces and CloudWatch metrics to track routing decisions, latency, cost and failures. | Planned |
+| 5 · Observability | Track routing decisions, latency, cost and failures with structured logs, Langfuse traces and CloudWatch metrics. | In progress |
 | 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway after local validation and approval. | Planned |
 | 7 · Reporting and cleanup | Publish reproducible benchmark results and confirm that all temporary AWS resources have been removed. | Planned |
 
@@ -129,7 +129,7 @@ export ROUTEWISE_MODE=fixture
 export ROUTEWISE_LIVE_ENABLED=false
 export ROUTEWISE_CACHE_ENABLED=true
 export ROUTEWISE_GATEWAY_TOKEN="$(uv run --no-sync python -c 'import secrets; print(secrets.token_urlsafe(32))')"
-uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log &
 gateway_pid=$!
 
 # Expect 401 without a token, then 200 with the token.
@@ -151,6 +151,10 @@ unset ROUTEWISE_GATEWAY_TOKEN ROUTEWISE_CACHE_ENABLED ROUTEWISE_LIVE_ENABLED
 ```
 
 The gateway checks the [bearer header](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1) before parsing a request and returns a fresh `X-Request-ID`. Use HTTPS outside loopback. A missing or invalid server token returns `503`. With a valid configuration, missing, incorrect or duplicate credentials return `401`.
+
+At the default `ROUTEWISE_LOG_LEVEL=INFO`, the gateway writes JSON events to standard output. Match `request_id` to the response header to follow a request through routing, cache lookup, provider attempts and completion. Cache hits have no provider attempt. Count costs once using the completion event and check `cost_complete` before treating the amount as a total. Missing token counts mean usage is unknown.
+
+The events exclude prompts, answers, reasoning, headers, query strings and raw errors. The command above also disables Uvicorn's separate access log. A background writer can drop events if its 512-event queue fills, the output stream fails or the process exits. Langfuse export and the CloudWatch dashboard are still planned.
 
 Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. The gateway rejects chat bodies over 32 KiB with `413`.
 

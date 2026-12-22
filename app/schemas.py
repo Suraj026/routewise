@@ -216,6 +216,20 @@ class Generation(BaseModel):
         return value
 
 
+FailureCategory = Literal[
+    "timeout",
+    "rate_limit",
+    "quota",
+    "connection",
+    "temporary",
+    "auth",
+    "invalid_request",
+    "refusal",
+    "policy",
+    "invalid_response",
+]
+
+
 class ProviderFailure(BaseModel):
     """Sanitized details for a single failed provider attempt."""
 
@@ -225,18 +239,7 @@ class ProviderFailure(BaseModel):
         allow_inf_nan=False,
     )
     model: ModelRef
-    category: Literal[
-        "timeout",
-        "rate_limit",
-        "quota",
-        "connection",
-        "temporary",
-        "auth",
-        "invalid_request",
-        "refusal",
-        "policy",
-        "invalid_response",
-    ]
+    category: FailureCategory
     latency_ms: float = Field(ge=0)
     status_code: int | None = Field(default=None, ge=100, le=599)
     retry_after_s: float | None = Field(default=None, ge=0)

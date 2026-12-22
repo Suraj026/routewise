@@ -12,6 +12,7 @@ from app.cache.dynamodb import DynamoDBCache
 from app.cache.keys import cache_key
 from app.cache.memory import MemoryCache
 from app.config import Settings
+from app.observability.tracing import record
 from app.providers.runtime import LiveProviders, aws_client
 from app.routing.artifacts import PolicyConfig, load_policy
 from app.routing.fallback import generate_with_fallback
@@ -204,6 +205,18 @@ class Gateway:
         self, request: ChatRequest, request_id: str, deadline: float
     ) -> ChatResponse:
         decision = self.decide(request)
+        record(
+            self.settings,
+            request_id,
+            "routing",
+            strategy=decision.strategy,
+            selected_role=decision.selected_role,
+            provider=decision.selected_model.provider,
+            model_id=decision.selected_model.model_id,
+            confidence=decision.confidence,
+            threshold=decision.threshold,
+            duration_ms=decision.routing_ms,
+        )
         status: CacheStatus = "bypass"
         if self.cache is not None:
             try:
@@ -217,12 +230,16 @@ class Gateway:
                 )
                 cached = await self._cache_call(self.cache.get, key, deadline=deadline)
                 if cached is not None:
-                    return ChatResponse.from_generation(
+                    response = ChatResponse.from_generation(
                         decision, cached, request_id=request_id, cache_status="hit"
                     )
+                    record(self.settings, request_id, "cache", cache_status="hit")
+                    return response
                 status = "miss"
             except CACHE_ERRORS as exc:
                 logger.warning("Cache lookup bypassed (%s)", type(exc).__name__)
+
+        record(self.settings, request_id, "cache", cache_status=status)
 
         answer, failed_primary = await generate_with_fallback(
             self._generate,

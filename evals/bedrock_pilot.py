@@ -15,6 +15,7 @@ import httpx
 from botocore.exceptions import BotoCoreError, ClientError
 
 from app.providers.bedrock import BedrockProvider, create_client
+from app.schemas import ProviderError
 from evals.contracts import Attempt, Experiment
 from evals.manifest import SOURCE_REVISIONS, load_split
 from evals.pilot import screen
@@ -85,11 +86,11 @@ def questions(run):
     return rows
 
 
-def snapshot():
+def snapshot(run_id=RUN_ID, *, models=MODELS, expected=150):
     """Read progress without changing pending requests into interrupted ones."""
-    path = _path(RUN_ID).resolve()
+    path = _path(run_id).resolve()
     if not path.is_file():
-        return None, {"state": "not_started", "run_id": RUN_ID}
+        return None, {"state": "not_started", "run_id": run_id}
     with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
         db.execute("BEGIN")
         config, budget = db.execute("SELECT config,budget FROM experiment").fetchone()
@@ -98,11 +99,15 @@ def snapshot():
         )
         if (
             run.synthetic
-            or run.run_id != RUN_ID
-            or run.models != tuple(MODELS)
+            or run.run_id != run_id
+            or run.models != tuple(models)
             or run.region != REGION
         ):
-            raise ValueError("Unexpected pilot database")
+            raise ValueError(
+                "Unexpected pilot database"
+                if run_id == RUN_ID
+                else "Unexpected study database"
+            )
         attempts = [
             Attempt.model_validate_json(row[0])
             for row in db.execute("SELECT payload FROM attempts ORDER BY rowid")
@@ -111,7 +116,7 @@ def snapshot():
         committed = _committed(db)
     costs = [a.estimated_cost for a in attempts]
     return run, {
-        "state": "complete" if completed == 150 else "incomplete",
+        "state": "complete" if completed == expected else "incomplete",
         "run_id": run.run_id,
         "region": run.region,
         "attempts": len(attempts),
@@ -134,7 +139,7 @@ def snapshot():
     }
 
 
-def verify_cloudwatch(progress):
+def verify_cloudwatch(progress, *, models=MODELS):
     """Aggregate AWS activity is corroborating evidence, not per-run attribution."""
     if not progress.get("started_at"):
         raise ValueError("No local attempts to check")
@@ -148,7 +153,7 @@ def verify_cloudwatch(progress):
     cw = boto3.client("cloudwatch", region_name=REGION)
     period = 60 * max(1, ceil((end - start).total_seconds() / (60 * 1400)))
     totals = []
-    for model in MODELS:
+    for model in models:
         metrics = cw.get_metric_statistics(
             Namespace="AWS/Bedrock",
             MetricName="Invocations",
@@ -236,30 +241,35 @@ def execute(args):
             "A pilot report already exists. Review it before starting a new run"
         )
     limits = preflight(catalog, args.budget_usd)
+    asyncio.run(collect_splits(run, [rows], catalog, args.budget_usd, limits))
+    return report()
+
+
+async def collect_splits(run, splits, catalog, budget, limits):
+    """Use a single provider, run ledger and spending limit across splits."""
     client = create_client(
         REGION, timeout_s=30, endpoint_url=f"https://{run.endpoint_ids['bedrock']}"
     )
     try:
-        asyncio.run(
-            collect(
+        providers = {"bedrock": BedrockProvider(client)}
+        for rows in splits:
+            await collect(
                 run,
                 rows,
-                MODELS,
+                list(run.models),
                 manifest_id=MANIFEST,
-                providers={"bedrock": BedrockProvider(client)},
+                providers=providers,
                 prices=catalog,
-                budget_usd=args.budget_usd,
+                budget_usd=budget,
                 limits=limits,
                 allow_live=True,
             )
-        )
     finally:
         client.close()
-    return report()
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def run_cli(argv, handler, description):
+    parser = argparse.ArgumentParser(description=description)
     commands = parser.add_subparsers(dest="command", required=True)
     for action in ("estimate", "preflight", "status", "verify", "report"):
         commands.add_parser(action)
@@ -275,7 +285,7 @@ def main(argv=None):
     ):
         parser.error("Provide a positive finite USD limit")
     try:
-        result = execute(args)
+        result = handler(args)
     except ClientError as exc:
         raise SystemExit(
             f"AWS {exc.operation_name} failed ({exc.response['Error']['Code']})"
@@ -284,9 +294,13 @@ def main(argv=None):
         raise SystemExit(
             f"{type(exc).__name__}. Check AWS credentials, permissions and connectivity"
         ) from None
-    except (RuntimeError, ValueError, OSError, sqlite3.Error) as exc:
+    except (ProviderError, RuntimeError, ValueError, OSError, sqlite3.Error) as exc:
         raise SystemExit(str(exc)) from None
     print(json.dumps(result, default=str, indent=2))
+
+
+def main(argv=None):
+    run_cli(argv, execute, "Screen the three Bedrock pilot candidates.")
 
 
 if __name__ == "__main__":

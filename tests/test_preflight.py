@@ -130,3 +130,10 @@ def test_verify_regional_rates(monkeypatch, aws):
     offer["products"].clear()
     with pytest.raises(ValueError, match="price"):
         preflight.verify_rates(catalog, offer)
+
+
+def test_study_only_checks_selected_pair(aws):
+    pair = tuple(preflight.MODELS[1:])
+    limits = preflight.check_account(aws, aws, aws, Decimal(2), models=pair)
+    assert set(limits) == {(m.provider, m.model_id) for m in pair}
+    assert aws.get_foundation_model_availability.call_count == 2

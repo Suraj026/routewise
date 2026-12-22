@@ -82,6 +82,9 @@ class Experiment(BaseModel):
     seed: int = Field(default=42, ge=0)
     source_revisions: dict[Dataset, Identifier]
     manifest_digest: Digest
+    pilot_report_digest: Digest | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     models: tuple[ModelRef, ...] = Field(min_length=2)
     endpoint_ids: dict[Identifier, Identifier]
     region: Identifier

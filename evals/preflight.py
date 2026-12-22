@@ -29,24 +29,27 @@ FAMILIES = {
 }
 
 
-def prices() -> PriceCatalog:
+def prices(*, models=MODELS) -> PriceCatalog:
     catalog = load_prices(PRICE_FILE)
-    for model in MODELS:
+    for model in models:
         get_price(catalog, model, REGION, TIER)
     return catalog
 
 
-def projection(catalog: PriceCatalog) -> dict:
+def projection(
+    catalog: PriceCatalog, *, models=MODELS, question_count: int = 50
+) -> dict:
     usage = Usage(input_tokens=INPUT_ALLOWANCE, output_tokens=OUTPUT_LIMIT)
     costs = {
-        m.model_id: 50 * estimate(usage, get_price(catalog, m, REGION, TIER))
-        for m in MODELS
+        m.model_id: question_count
+        * estimate(usage, get_price(catalog, m, REGION, TIER))
+        for m in models
     }
     total = sum(costs.values())
     return {
         "region": REGION,
-        "planned_calls": 50 * len(MODELS),
-        "max_attempts": 50 * len(MODELS) * MAX_ATTEMPTS,
+        "planned_calls": question_count * len(models),
+        "max_attempts": question_count * len(models) * MAX_ATTEMPTS,
         "input_allowance_per_call": INPUT_ALLOWANCE,
         "output_limit_per_call": OUTPUT_LIMIT,
         "per_model_usd": costs,
@@ -59,7 +62,7 @@ def _compact(text: str) -> str:
     return re.sub("[^a-z0-9]", "", text.lower())
 
 
-def verify_rates(catalog: PriceCatalog, offer: dict) -> None:
+def verify_rates(catalog: PriceCatalog, offer: dict, *, models=MODELS) -> None:
     """Compare the frozen rates with unambiguous regional on-demand SKU prices."""
     rates = {}
     units = {
@@ -106,7 +109,7 @@ def verify_rates(catalog: PriceCatalog, offer: dict) -> None:
                                 Decimal(dim["pricePerUnit"]["USD"]) * 1_000_000 / unit
                             )
                             rates.setdefault((model_id, kind), set()).add(amount)
-    for model in MODELS:
+    for model in models:
         price = get_price(catalog, model, REGION, TIER)
         for kind in ("input", "output"):
             expected = getattr(price, kind + "_usd_per_million")
@@ -117,7 +120,7 @@ def verify_rates(catalog: PriceCatalog, offer: dict) -> None:
                 )
 
 
-def check_account(freetier, bedrock, quotas, budget: Decimal) -> dict:
+def check_account(freetier, bedrock, quotas, budget: Decimal, *, models=MODELS) -> dict:
     """Do not log account identifiers, credentials, or raw service responses."""
     plan = freetier.get_account_plan_state()
     expiry = plan.get("accountPlanExpirationDate")
@@ -144,7 +147,7 @@ def check_account(freetier, bedrock, quotas, budget: Decimal) -> dict:
         if "Value" in q
     }
     limits = {}
-    for model in MODELS:
+    for model in models:
         mid = model.model_id
         access = bedrock.get_foundation_model_availability(modelId=mid)
         details = bedrock.get_foundation_model(modelIdentifier=mid)["modelDetails"]
@@ -182,11 +185,11 @@ def check_account(freetier, bedrock, quotas, budget: Decimal) -> dict:
     return limits
 
 
-def preflight(catalog: PriceCatalog, budget: Decimal) -> dict:
+def preflight(catalog: PriceCatalog, budget: Decimal, *, models=MODELS) -> dict:
     """Read regional prices, current plan, permissions and applied quotas only."""
     response = httpx.get(OFFER_URL, timeout=30)
     response.raise_for_status()
-    verify_rates(catalog, response.json())
+    verify_rates(catalog, response.json(), models=models)
     config = Config(
         ignore_configured_endpoint_urls=True,
         connect_timeout=4,
@@ -198,4 +201,5 @@ def preflight(catalog: PriceCatalog, budget: Decimal) -> dict:
         boto3.client("bedrock", region_name=REGION, config=config),
         boto3.client("service-quotas", region_name=REGION, config=config),
         budget,
+        models=models,
     )

@@ -13,7 +13,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | 1 · Local setup | Make development and testing reproducible with validated configuration, locked dependencies and CI. | Complete |
 | 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
-| 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | In progress |
+| 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Complete |
 | 5 · Observability | Track routing decisions, latency, cost and failures with structured logs, Langfuse traces and CloudWatch metrics. | In progress |
 | 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway after local validation and approval. | Planned |
 | 7 · Reporting and cleanup | Publish reproducible benchmark results and confirm that all temporary AWS resources have been removed. | Planned |
@@ -185,6 +185,28 @@ To send traces to your own project, set `ROUTEWISE_LANGFUSE_BASE_URL` to its [re
 Run the local chat example twice. Look up each response's `X-Request-ID` as the trace ID in Langfuse. Each [OpenTelemetry trace](https://langfuse.com/integrations/native/opentelemetry) shows the route and cache lookup. Only actual attempts create generation spans. A fallback adds a second generation. Usage and estimated cost are included when available. The gateway sends one batch after the response body, within the remaining request budget and `ROUTEWISE_LANGFUSE_TIMEOUT_S` (default 1 second). Failed or late exports are dropped without retrying. The console log level does not filter traces.
 
 Training, replay and report commands stay offline. For a separate [score export](https://langfuse.com/docs/evaluation/evaluation-methods/scores-via-sdk), call `await evals.replay.export_replay_scores(rows, policy, settings, split="validation")` with a single split and the frozen policy. This sends one evaluator trace and one boolean correctness score per eligible ML decision. It skips incomplete, failed or unpriced pairs and returns the number accepted before the first export failure. Stable IDs link scores to replay rows without sending questions, answers or raw row IDs.
+
+### Measure gateway latency and caching
+
+With the frozen router installed, run this command in the same shell as the local fixture example, before stopping Uvicorn or unsetting the token. Use the same token for the server and client. Leave Langfuse disabled for an entirely local run.
+
+```bash
+uv run --no-sync python -m evals.probes --base-url http://127.0.0.1:8000 --seed 42
+```
+
+The runner checks the authenticated gateway mode, learned router and cache first. The 60 chat requests use separate prompts from [the probe workload](evals/probes.py). The health check is outside the timed sample.
+
+| Requests | What they measure |
+| --- | --- |
+| 40 | The same 20 prompts go to strong-only and intelligent routing in seeded random order. Each request uses temperature 0, a 256-token output limit and `Cache-Control: no-store` to skip cache reads and writes. |
+| 10 | Ten new ticket IDs test initial cache misses. A unique run ID keeps earlier entries out of this sample. |
+| 10 | The same tickets test repeat hits. A hit has no generation attempt and zero incremental cost. |
+
+Each run creates a new directory under `data/probes/` with a running `ledger.jsonl` and a final `summary.json`. Use `--output` for a different new directory. The ledger records the reservation before each dispatch and omits prompts, answers and credentials. A dispatch without an outcome may have reached the provider. Check it before starting another run.
+
+Mean and nearest-rank P95 client times use only pairs where both strategies succeeded. Treat P95 as descriptive with only 20 pairs. The report also gives mean routing time, request success, fallback recovery and cache hits. Ten hits across 20 eligible lookups means a 50% hit rate even when all repeats hit. Unknown attempts are counted separately. Trace IDs are correlation keys and require separate verification in Langfuse. Fixture results check behavior only. The client cannot identify Lambda cold starts.
+
+**Live requests can spend credits.** Only use an authorized gateway and an approved spending limit. A live run requires both `--live` and `--budget-usd` on the client. The server must already have live inference enabled. The runner reserves all 60 requests at the higher reference cost of the two possible routes, including one distinct backup when configured. Each attempt allows 4,096 input and 256 output tokens for estimation. This is an estimate, and actual charges may differ. Missing prices or insufficient budget stop the run before chat. There are no automatic client retries.
 
 ### Live gateway configuration
 

@@ -4,6 +4,7 @@ import logging
 import random
 from collections.abc import Callable
 from decimal import Decimal
+from hashlib import sha256
 from time import perf_counter, time
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -24,6 +25,7 @@ from app.schemas import (
     Decision,
     Generation,
     ModelRef,
+    Usage,
 )
 
 logger = logging.getLogger(__name__)
@@ -124,6 +126,37 @@ class Gateway:
             names.append("routewise-auto")
         return names
 
+    def probe_profile(self) -> dict:
+        """Reserve the more expensive possible route, including one distinct backup."""
+        usage = Usage(input_tokens=4096, output_tokens=256)
+        backup = (
+            self.settings.fallback_model if self.settings.fallback_enabled else None
+        )
+        reservation = Decimal(0)
+        if self.live is not None:
+            for primary in self.models.values():
+                models = [primary]
+                if backup and backup != primary:
+                    models.append(backup)
+                costs = [self.live.cost(model, usage) for model in models]
+                if any(cost is None or cost <= 0 for cost in costs):
+                    reservation = None
+                    break
+                reservation = max(reservation, sum(costs))
+        profile = {
+            "mode": self.settings.mode,
+            "models": {k: m.model_dump() for k, m in self.models.items()},
+            "fallback": backup.model_dump() if backup else None,
+            "policy": self.settings.policy_digest if self.policy else None,
+            "cache_enabled": self.cache is not None,
+            "tracing_enabled": self.settings.langfuse_enabled,
+            "input_allowance": usage.input_tokens,
+            "max_tokens": usage.output_tokens,
+            "reservation_usd": str(reservation) if reservation is not None else None,
+        }
+        fingerprint = sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()
+        return {**profile, "id": fingerprint}
+
     def decide(self, request: ChatRequest) -> Decision:
         start = perf_counter()
         if request.model not in self.aliases:
@@ -188,7 +221,12 @@ class Gateway:
         )
 
     async def dispatch(
-        self, request: ChatRequest, request_id: str, *, deadline: float | None = None
+        self,
+        request: ChatRequest,
+        request_id: str,
+        *,
+        deadline: float | None = None,
+        bypass_cache: bool = False,
     ) -> ChatResponse:
         loop = asyncio.get_running_loop()
         limit = loop.time() + self.settings.request_timeout_s
@@ -196,13 +234,13 @@ class Gateway:
         if loop.time() >= deadline:
             raise TimeoutError
         async with asyncio.timeout_at(deadline):
-            response = await self._dispatch(request, request_id, deadline)
+            response = await self._dispatch(request, request_id, deadline, bypass_cache)
         if loop.time() >= deadline:
             raise TimeoutError
         return response
 
     async def _dispatch(
-        self, request: ChatRequest, request_id: str, deadline: float
+        self, request: ChatRequest, request_id: str, deadline: float, bypass_cache: bool
     ) -> ChatResponse:
         decision = self.decide(request)
         record(
@@ -218,7 +256,7 @@ class Gateway:
             duration_ms=decision.routing_ms,
         )
         status: CacheStatus = "bypass"
-        if self.cache is not None:
+        if self.cache is not None and not bypass_cache:
             try:
                 key = cache_key(
                     request,

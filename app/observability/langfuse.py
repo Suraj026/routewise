@@ -146,7 +146,7 @@ async def export_trace(
                     and event.request_id == root["traceId"]
                 ]
                 return await _send(client, [root, *children])
-    except Exception:  
+    except Exception:  # noqa: BLE001 - isolate exporter failures from gateway requests
         return False
 
 
@@ -177,6 +177,6 @@ async def export_scores(
                     if not response.is_success:
                         break
                     sent += 1
-    except Exception:  
+    except Exception:  # noqa: BLE001 - isolate exporter failures from gateway requests
         return sent
     return sent

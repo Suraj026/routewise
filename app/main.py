@@ -95,7 +95,8 @@ def create_app(settings: Settings) -> FastAPI:
         request.state.deadline = start + settings.request_timeout_s
         request_id = request.state.request_id = uuid4().hex
         endpoint = ENDPOINTS.get(request.scope["path"], "other")
-        batch = [] if settings.langfuse_enabled else None
+        probing = "x-routewise-probe" in request.headers
+        batch = [] if settings.langfuse_enabled or probing else None
         token = trace_events.set(batch)
         record(settings, request_id, "request", endpoint=endpoint)
         outcome = {"status_code": 500}
@@ -117,7 +118,19 @@ def create_app(settings: Settings) -> FastAPI:
                 **getattr(request.state, "summary", {}),
             )
             trace_events.reset(token)
-        if batch and getattr(request.state, "authorized", False):
+        if batch and probing and getattr(request.state, "authorized", False):
+            # Errors have no completion body. Preserve only sanitized attempt outcomes.
+            response.headers["X-RouteWise-Attempts"] = ",".join(
+                e.failure or "success" for e in batch if e.event == "attempt"
+            )
+            for event in batch:
+                if event.event == "cache":
+                    response.headers["X-RouteWise-Cache"] = event.cache_status
+        if (
+            batch
+            and settings.langfuse_enabled
+            and getattr(request.state, "authorized", False)
+        ):
             # Send after the response body, still inside the Lambda invocation.
             tasks = BackgroundTasks()
             if response.background is not None:
@@ -161,11 +174,14 @@ def create_app(settings: Settings) -> FastAPI:
     async def health(request: Request):
         if not gateway.aliases:
             return _error(request, 503)
-        return {
+        data = {
             "status": "ok",
             "mode": settings.mode,
             "router_available": "routewise-auto" in gateway.aliases,
         }
+        if request.headers.get("x-routewise-probe") == "inspect":
+            data["probe"] = gateway.probe_profile()
+        return data
 
     @app.get("/models")
     async def models():
@@ -176,9 +192,18 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.post("/v1/chat/completions", response_model=ChatResponse)
     async def chat(request: Request, body: ChatRequest):
+        profile_id = request.headers.get("x-routewise-probe")
+        if profile_id is not None:
+            profile = gateway.probe_profile()
+            if profile_id != profile["id"] or body.max_tokens > profile["max_tokens"]:
+                return _error(request, 400)
+        directives = request.headers.get("cache-control", "").lower().split(",")
         try:
             response = await gateway.dispatch(
-                body, request.state.request_id, deadline=request.state.deadline
+                body,
+                request.state.request_id,
+                deadline=request.state.deadline,
+                bypass_cache=any(d.strip() == "no-store" for d in directives),
             )
             info = response.routing
             request.state.summary = {

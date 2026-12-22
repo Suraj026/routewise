@@ -410,10 +410,16 @@ class ChatResponse(BaseModel, extra="forbid", strict=True):
         cache_status: CacheStatus,
         fallback_used: bool = False,
         failed_primary: ProviderFailure | None = None,
+        failed_primary_cost: Decimal | None = None,
     ) -> Self:
         """Build a fresh public response without passing through provider IDs."""
         hit = cache_status == "hit"
         cost = Decimal(0) if hit else answer.estimated_cost_usd
+        complete = cost is not None and (
+            not fallback_used or failed_primary_cost is not None
+        )
+        if fallback_used and failed_primary_cost is not None:
+            cost = failed_primary_cost + (cost or Decimal(0))
         return cls(
             id=f"chatcmpl-{request_id}",
             model=answer.model.model_id,
@@ -438,8 +444,7 @@ class ChatResponse(BaseModel, extra="forbid", strict=True):
                 cache_status=cache_status,
                 usage_historical=hit,
                 estimated_cost_usd=cost,
-                # A failed primary may also have incurred an unknown charge.
-                cost_complete=cost is not None and not fallback_used,
+                cost_complete=complete,
             ),
         )
 

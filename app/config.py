@@ -4,6 +4,8 @@ from typing import Literal, Self
 from pydantic import Field, FiniteFloat, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from .providers.groq import DEFAULT_ENDPOINT as GROQ_ENDPOINT
+from .providers.openrouter import DEFAULT_ENDPOINT as OPENROUTER_ENDPOINT
 from .providers.pricing import PriceCatalog, load_prices, validate_price_coverage
 from .routing.artifacts import POLICY_DIGEST
 from .schemas import ModelRef
@@ -32,6 +34,17 @@ class Settings(BaseSettings):
         exclude=True,
         description="Bearer token for the HTTP gateway. Offline commands do not need it.",
     )
+    live_enabled: bool = False
+    groq_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    openrouter_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    groq_endpoint: str = GROQ_ENDPOINT
+    openrouter_endpoint: str = OPENROUTER_ENDPOINT
+    openrouter_upstream: str | None = None
+    bedrock_endpoint: str | None = None
+    cache_table: str | None = None
+    gateway_token_parameter: str | None = None
+    groq_api_key_parameter: str | None = None
+    openrouter_api_key_parameter: str | None = None
     router_path: Path = Path("artifacts/study-oregon-v2/router.joblib")
     policy_dir: Path = Path("results/validation")
     policy_digest: str = Field(default=POLICY_DIGEST, pattern=r"^[0-9a-f]{64}$")

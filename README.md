@@ -100,7 +100,7 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 
 | Setting in [.env.example](.env.example) | Default or behavior |
 | --- | --- |
-| `ROUTEWISE_MODE` | `fixture`. The settings schema also accepts `local` and `aws`. Changing the mode does not deploy resources. |
+| `ROUTEWISE_MODE`, `ROUTEWISE_LIVE_ENABLED` | Defaults are `fixture` and `false`. Live gateway requests require both a non-fixture mode and an explicit opt-in. These settings do not deploy resources. |
 | `ROUTEWISE_GATEWAY_TOKEN` | Required to serve HTTP requests in every mode. Use a random bearer token of at least 32 characters. Offline experiments do not need it. |
 | `ROUTEWISE_AWS_REGION`, `ROUTEWISE_SERVICE_TIER` | `us-east-1`, `standard`. Price lookup requires an exact provider, model, region and tier match. |
 | `ROUTEWISE_PILOT_MODELS` | JSON array of candidate model references. The serving pair is configured separately. |
@@ -118,6 +118,7 @@ Run these commands in one Bash session. They generate a temporary token, start t
 
 ```bash
 export ROUTEWISE_MODE=fixture
+export ROUTEWISE_LIVE_ENABLED=false
 export ROUTEWISE_CACHE_ENABLED=true
 export ROUTEWISE_GATEWAY_TOKEN="$(uv run --no-sync python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 &
@@ -138,16 +139,16 @@ for attempt in 1 2; do
 done
 
 kill "$gateway_pid"
-unset ROUTEWISE_GATEWAY_TOKEN ROUTEWISE_CACHE_ENABLED
+unset ROUTEWISE_GATEWAY_TOKEN ROUTEWISE_CACHE_ENABLED ROUTEWISE_LIVE_ENABLED
 ```
 
 The gateway checks the [bearer header](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1) before parsing a request and returns a fresh `X-Request-ID`. Use HTTPS outside loopback. A missing or invalid server token returns `503`. With a valid configuration, missing, incorrect or duplicate credentials return `401`.
 
-Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. Live provider dispatch is pending, so `local` and `aws` modes expose no enabled models yet.
+Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. The gateway rejects chat bodies over 32 KiB with `413`.
 
 The gateway selects a model before checking the cache. A hit requires the same ordered messages, including whitespace, generation settings, selected model and routing configuration. Only complete primary answers are eligible. A hit skips generation, marks token usage as historical and reports zero incremental inference cost. A cache failure returns `routing.cache_status="bypass"` and lets the request continue.
 
-Each gateway process keeps up to 1,024 entries in memory and evicts the least recently used entry when full. Reads never extend the expiry time. Restarting the process clears its cache.
+In fixture and local modes, each gateway process keeps up to 1,024 entries in memory and evicts the least recently used entry when full. Reads never extend the expiry time. Restarting the process clears its cache.
 
 | Chat alias | How the gateway selects a model |
 | --- | --- |
@@ -159,16 +160,31 @@ Each gateway process keeps up to 1,024 entries in memory and evicts the least re
 
 At startup the gateway checks the trusted policy digest, model checksum, package versions and configured model pair. With the verified study bundle the two model IDs correspond to Qwen3 235B and GPT-OSS 120B. The local Joblib file is excluded from Git. If it is missing or incompatible, `GET /health` returns `router_available: false`, `GET /models` lists the four baselines and `routewise-auto` returns `503`. Invalid chat requests, including streaming, return `400`.
 
-### Verify fallback and timeouts offline
+### Live gateway configuration
+
+**Live chat requests can incur charges.** Keep `ROUTEWISE_LIVE_ENABLED=false` for offline use. The benchmark CLIs retain their separate live flags and budgets. The gateway's price estimates do not cap spending.
+
+| Mode | Required configuration when live serving is enabled |
+| --- | --- |
+| `local` | Set the gateway token, both model references, pricing file, region and tier. Groq needs `ROUTEWISE_GROQ_API_KEY`. OpenRouter needs `ROUTEWISE_OPENROUTER_API_KEY` and a single `ROUTEWISE_OPENROUTER_UPSTREAM`. Explicit Bedrock models use the AWS SDK credential chain. A Groq or OpenRouter pair works without AWS. |
+| `aws` | Use a Bedrock pair, either from the verified policy or explicitly configured. Supply the gateway token through `ROUTEWISE_GATEWAY_TOKEN_PARAMETER`. Configure `ROUTEWISE_CACHE_TABLE` to use an existing DynamoDB table. Without a table the cache is bypassed. |
+
+Use `ROUTEWISE_PRICING_FILE=config/pricing.oregon.json` and `ROUTEWISE_AWS_REGION=us-west-2` for the frozen Bedrock pair. The file contains study reference prices. Verify rates before live use. Every active model, including a configured fallback, must have a matching provider, model ID, region and tier. Missing required configuration returns `503`. A different model pair disables `routewise-auto` until a matching trained policy is available.
+
+The Lambda entry point is `app.main.handler`. It uses [Mangum](https://mangum.fastapiexpert.com/adapter/) for API Gateway HTTP API v2 events. In AWS mode the gateway reads configured [SecureString parameters](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_GetParameter.html) once per application instance. For an external backup, supply its parameter name using the corresponding `ROUTEWISE_*_API_KEY_PARAMETER` setting in [.env.example](.env.example). Enable external fallback only for prompts that may be shared with that provider.
+
+The DynamoDB cache uses a string partition key named `cache_key` and a numeric [TTL attribute](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/TTL.html) named `expires_at`. Reads check expiry immediately. Writes include answer text, model, finish reason and source usage, so use a table suitable for that data. Entries approaching the [item size limit](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Constraints.html) are skipped.
+
+### Verify provider integration and fallback offline
 
 The gateway can try one distinct backup after a timeout, connection failure, rate limit or temporary provider error. Authentication errors, invalid requests, exhausted quotas, policy blocks and refusals stop immediately. A second failure ends the request. When both models share a provider, the gateway honors its retry delay and skips the backup if the delay would consume the remaining budget.
 
-The deadline starts before the gateway reads the request body. Routing, cache lookup, waiting and both attempts share that deadline. A successful recovery reports the original selection, actual serving model, `fallback_reason` and any reported `failed_primary_usage`. The serving model's usage stays in `usage`. A timed-out call may still incur charges, so the response marks cost accounting incomplete. The gateway never caches backup answers.
+The deadline starts before the gateway reads the request body. Routing, cache lookup, waiting and both attempts share that deadline. A successful recovery reports the original selection, actual serving model, `fallback_reason` and any reported `failed_primary_usage`. The serving model's usage stays in `usage`. The estimate adds known costs from both attempts. Missing usage sets `cost_complete=false`, and a timed-out call may still incur charges. The gateway never caches backup answers.
 
-Run the tests below to simulate failures, including a Groq rate limit followed by an OpenRouter success. These tests use local fixtures and mocked HTTP. Live dispatch remains pending.
+Run the tests below to simulate provider calls, fallback, DynamoDB cache operations and Lambda events. All external services are mocked.
 
 ```bash
-uv run --no-sync python -m pytest tests/test_{api,cache,fallback}.py -q
+uv run --no-sync python -m pytest tests/test_{api,cache,fallback,dynamodb,live_gateway}.py -q
 ```
 
 ## Planned architecture

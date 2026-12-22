@@ -1,13 +1,18 @@
 import asyncio
+import json
 import logging
 import random
 from collections.abc import Callable
 from decimal import Decimal
 from time import perf_counter, time
 
+from botocore.exceptions import BotoCoreError, ClientError
+
+from app.cache.dynamodb import DynamoDBCache
 from app.cache.keys import cache_key
 from app.cache.memory import MemoryCache
 from app.config import Settings
+from app.providers.runtime import LiveProviders, aws_client
 from app.routing.artifacts import PolicyConfig, load_policy
 from app.routing.fallback import generate_with_fallback
 from app.routing.policies import choose_small, rule_small
@@ -21,6 +26,15 @@ from app.schemas import (
 )
 
 logger = logging.getLogger(__name__)
+CACHE_ERRORS = (
+    OSError,
+    ValueError,
+    TypeError,
+    LookupError,
+    RuntimeError,
+    BotoCoreError,
+    ClientError,
+)
 
 
 class RoutingUnavailable(Exception):
@@ -31,7 +45,9 @@ class Gateway:
     def __init__(self, settings: Settings, *, clock: Callable[[], float] = time):
         self.settings = settings
         self.clock = clock
-        self.cache = MemoryCache(clock=clock) if settings.cache_enabled else None
+        self.cache = None
+        self.live = None
+        self.endpoint_id = "fixture-v1"
         pair = None
         if settings.small_model and settings.strong_model:
             pair = (settings.small_model, settings.strong_model)
@@ -55,6 +71,43 @@ class Gateway:
             for i, role in enumerate(("small", "strong")):
                 model_id = pair[i].model_id if pair else role
                 self.models[role] = ModelRef(provider="fixture", model_id=model_id)
+        elif settings.live_enabled:
+            if not pair or (settings.mode == "local" and settings.small_model is None):
+                raise ValueError("Configure a model pair for live serving")
+            self.live = LiveProviders(settings, pair)
+            self.models = {"small": pair[0], "strong": pair[1]}
+            self.endpoint_id = json.dumps(self.live.endpoints, sort_keys=True)
+
+        if settings.cache_enabled and self.models:
+            if settings.mode != "aws":
+                self.cache = MemoryCache(clock=clock)
+            elif settings.cache_table:
+                try:
+                    self.cache = DynamoDBCache(
+                        aws_client("dynamodb", settings.aws_region),
+                        settings.cache_table,
+                        clock=clock,
+                    )
+                except CACHE_ERRORS as exc:
+                    logger.warning(
+                        "DynamoDB cache unavailable (%s)", type(exc).__name__
+                    )
+
+    async def close(self):
+        if self.live is not None:
+            await self.live.close()
+        if isinstance(self.cache, DynamoDBCache):
+            self.cache.client.close()
+
+    async def _cache_call(self, operation, *args, deadline: float):
+        if not isinstance(self.cache, DynamoDBCache):
+            return operation(*args)
+        # Bound each optional network operation and preserve the request budget.
+        remaining = deadline - asyncio.get_running_loop().time()
+        if remaining <= 0.1:
+            raise TimeoutError
+        async with asyncio.timeout(min(0.5, remaining / 4)):
+            return await asyncio.to_thread(operation, *args)
 
     @property
     def aliases(self) -> list[str]:
@@ -117,6 +170,13 @@ class Gateway:
         *,
         request_id: str,
     ) -> Generation:
+        if self.live is not None:
+            adapter = self.live.clients[model.provider]
+            answer = await adapter.complete(
+                request, model, timeout_s, request_id=request_id
+            )
+            answer.estimated_cost_usd = self.live.cost(model, answer.usage)
+            return answer
         return Generation(
             request_id=request_id,
             model=model,
@@ -151,17 +211,17 @@ class Gateway:
                     request,
                     decision,
                     self.settings,
-                    endpoint_id="fixture-v1",
+                    endpoint_id=self.endpoint_id,
                     prompt_version=self.policy.version if self.policy else "v2",
                     word_limit=self.word_limit,
                 )
-                cached = self.cache.get(key)
+                cached = await self._cache_call(self.cache.get, key, deadline=deadline)
                 if cached is not None:
                     return ChatResponse.from_generation(
                         decision, cached, request_id=request_id, cache_status="hit"
                     )
                 status = "miss"
-            except Exception as exc: 
+            except CACHE_ERRORS as exc:
                 logger.warning("Cache lookup bypassed (%s)", type(exc).__name__)
 
         answer, failed_primary = await generate_with_fallback(
@@ -180,12 +240,19 @@ class Gateway:
             and answer.model == decision.selected_model
         ):
             try:
-                self.cache.put(
-                    key, answer, expires_at=self.clock() + self.settings.cache_ttl_s
+                await self._cache_call(
+                    self.cache.put,
+                    key,
+                    answer,
+                    self.clock() + self.settings.cache_ttl_s,
+                    deadline=deadline,
                 )
-            except Exception as exc:  
+            except CACHE_ERRORS as exc:
                 logger.warning("Cache write bypassed (%s)", type(exc).__name__)
                 status = "bypass"
+        primary_cost = None
+        if self.live is not None and failed_primary is not None:
+            primary_cost = self.live.cost(decision.selected_model, failed_primary.usage)
         return ChatResponse.from_generation(
             decision,
             answer,
@@ -193,4 +260,5 @@ class Gateway:
             cache_status=status,
             fallback_used=failed_primary is not None,
             failed_primary=failed_primary,
+            failed_primary_cost=primary_cost,
         )

@@ -316,6 +316,14 @@ class ChatUsage(BaseModel, extra="forbid", strict=True):
     completion_tokens: int | None = Field(ge=0)
     total_tokens: int | None = Field(ge=0)
 
+    @classmethod
+    def from_usage(cls, usage: Usage) -> Self:
+        return cls(
+            prompt_tokens=usage.input_tokens,
+            completion_tokens=usage.output_tokens,
+            total_tokens=usage.total_tokens,
+        )
+
     @model_validator(mode="after")
     def check_total(self) -> Self:
         counts = Usage(
@@ -337,6 +345,10 @@ class RoutingInfo(Decision):
     served_model: str = Field(min_length=1)
     synthetic: bool = False
     fallback_used: bool
+    fallback_reason: (
+        Literal["timeout", "rate_limit", "connection", "temporary"] | None
+    ) = None
+    failed_primary_usage: ChatUsage | None = None
     cache_status: CacheStatus
     usage_historical: bool
     estimated_cost_usd: Decimal | None = Field(ge=0)
@@ -348,6 +360,10 @@ class RoutingInfo(Decision):
         changed = selected != (self.served_provider, self.served_model)
         if changed != self.fallback_used:
             raise ValueError("Served model conflicts with fallback status")
+        if not self.fallback_used and (
+            self.fallback_reason is not None or self.failed_primary_usage is not None
+        ):
+            raise ValueError("Primary failure details require fallback")
         hit = self.cache_status == "hit"
         if hit and self.fallback_used:
             raise ValueError("A fallback cannot be a cache hit")
@@ -393,6 +409,7 @@ class ChatResponse(BaseModel, extra="forbid", strict=True):
         request_id: str,
         cache_status: CacheStatus,
         fallback_used: bool = False,
+        failed_primary: ProviderFailure | None = None,
     ) -> Self:
         """Build a fresh public response without passing through provider IDs."""
         hit = cache_status == "hit"
@@ -406,11 +423,7 @@ class ChatResponse(BaseModel, extra="forbid", strict=True):
                     finish_reason=answer.finish_reason,
                 )
             ],
-            usage=ChatUsage(
-                prompt_tokens=answer.usage.input_tokens,
-                completion_tokens=answer.usage.output_tokens,
-                total_tokens=answer.usage.total_tokens,
-            ),
+            usage=ChatUsage.from_usage(answer.usage),
             routing=RoutingInfo(
                 **decision.model_dump(),
                 request_id=request_id,
@@ -418,6 +431,10 @@ class ChatResponse(BaseModel, extra="forbid", strict=True):
                 served_model=answer.model.model_id,
                 synthetic=answer.model.provider == "fixture",
                 fallback_used=fallback_used,
+                fallback_reason=failed_primary.category if failed_primary else None,
+                failed_primary_usage=ChatUsage.from_usage(failed_primary.usage)
+                if failed_primary
+                else None,
                 cache_status=cache_status,
                 usage_historical=hit,
                 estimated_cost_usd=cost,

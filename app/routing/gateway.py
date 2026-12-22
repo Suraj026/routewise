@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import random
 from collections.abc import Callable
@@ -8,6 +9,7 @@ from app.cache.keys import cache_key
 from app.cache.memory import MemoryCache
 from app.config import Settings
 from app.routing.artifacts import PolicyConfig, load_policy
+from app.routing.fallback import generate_with_fallback
 from app.routing.policies import choose_small, rule_small
 from app.schemas import (
     CacheStatus,
@@ -108,18 +110,39 @@ class Gateway:
         )
 
     async def _generate(
-        self, request: ChatRequest, decision: Decision, request_id: str
+        self,
+        request: ChatRequest,
+        model: ModelRef,
+        timeout_s: float,
+        *,
+        request_id: str,
     ) -> Generation:
         return Generation(
             request_id=request_id,
-            model=decision.selected_model,
-            text=f"Synthetic fixture response from the {decision.selected_role} model.",
+            model=model,
+            text=f"Synthetic fixture response from {model.model_id}.",
             finish_reason="stop",
             latency_ms=0,
             estimated_cost_usd=Decimal(0),
         )
 
-    async def dispatch(self, request: ChatRequest, request_id: str) -> ChatResponse:
+    async def dispatch(
+        self, request: ChatRequest, request_id: str, *, deadline: float | None = None
+    ) -> ChatResponse:
+        loop = asyncio.get_running_loop()
+        limit = loop.time() + self.settings.request_timeout_s
+        deadline = limit if deadline is None else min(limit, deadline)
+        if loop.time() >= deadline:
+            raise TimeoutError
+        async with asyncio.timeout_at(deadline):
+            response = await self._dispatch(request, request_id, deadline)
+        if loop.time() >= deadline:
+            raise TimeoutError
+        return response
+
+    async def _dispatch(
+        self, request: ChatRequest, request_id: str, deadline: float
+    ) -> ChatResponse:
         decision = self.decide(request)
         status: CacheStatus = "bypass"
         if self.cache is not None:
@@ -138,13 +161,21 @@ class Gateway:
                         decision, cached, request_id=request_id, cache_status="hit"
                     )
                 status = "miss"
-            except Exception as exc:  # noqa: BLE001 - cache failures must allow generation
+            except Exception as exc: 
                 logger.warning("Cache lookup bypassed (%s)", type(exc).__name__)
 
-        answer = await self._generate(request, decision, request_id)
+        answer, failed_primary = await generate_with_fallback(
+            self._generate,
+            request,
+            decision.selected_model,
+            settings=self.settings,
+            request_id=request_id,
+            deadline=deadline,
+        )
         if (
             self.cache is not None
             and status == "miss"
+            and failed_primary is None
             and answer.finish_reason == "stop"
             and answer.model == decision.selected_model
         ):
@@ -152,9 +183,14 @@ class Gateway:
                 self.cache.put(
                     key, answer, expires_at=self.clock() + self.settings.cache_ttl_s
                 )
-            except Exception as exc:  # noqa: BLE001 - preserve the successful answer
+            except Exception as exc:  
                 logger.warning("Cache write bypassed (%s)", type(exc).__name__)
                 status = "bypass"
         return ChatResponse.from_generation(
-            decision, answer, request_id=request_id, cache_status=status
+            decision,
+            answer,
+            request_id=request_id,
+            cache_status=status,
+            fallback_used=failed_primary is not None,
+            failed_primary=failed_primary,
         )

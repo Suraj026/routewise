@@ -109,7 +109,8 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 | `ROUTEWISE_ROUTER_PATH`, `ROUTEWISE_POLICY_DIR` | Default to `artifacts/study-oregon-v2/router.joblib` and `results/validation`. The frozen policy sets the automatic threshold at `0.75`. The legacy `ROUTEWISE_ROUTING_THRESHOLD` setting does not override it. |
 | `ROUTEWISE_RANDOM_SMALL_RATE` | Probability of selecting the lower-cost model for a random request. Defaults to `0.5`. |
 | `ROUTEWISE_CACHE_ENABLED`, `ROUTEWISE_CACHE_TTL_S` | Local caching defaults to on with a fixed lifetime of 900 seconds. Set `ROUTEWISE_CACHE_ENABLED=false` to bypass it. |
-| `ROUTEWISE_FALLBACK_ENABLED` | Fallback defaults to off. Provider recovery is planned. |
+| `ROUTEWISE_FALLBACK_ENABLED`, `ROUTEWISE_FALLBACK_MODEL` | Off by default. Enabling recovery requires a configured backup. Fixture mode only uses fixture backups. |
+| `ROUTEWISE_REQUEST_TIMEOUT_S`, `ROUTEWISE_PRIMARY_TIMEOUT_S`, `ROUTEWISE_FALLBACK_TIMEOUT_S` | The default request budget is 24 seconds. The primary can use up to 14 seconds and the backup up to 8 seconds within that budget. |
 
 ### Try routing locally
 
@@ -157,6 +158,18 @@ Each gateway process keeps up to 1,024 entries in memory and evicts the least re
 | `routewise-auto` | Run the trained classifier on the exact final user message. Choose the lower-cost model at a predicted probability of at least 0.75. |
 
 At startup the gateway checks the trusted policy digest, model checksum, package versions and configured model pair. With the verified study bundle the two model IDs correspond to Qwen3 235B and GPT-OSS 120B. The local Joblib file is excluded from Git. If it is missing or incompatible, `GET /health` returns `router_available: false`, `GET /models` lists the four baselines and `routewise-auto` returns `503`. Invalid chat requests, including streaming, return `400`.
+
+### Verify fallback and timeouts offline
+
+The gateway can try one distinct backup after a timeout, connection failure, rate limit or temporary provider error. Authentication errors, invalid requests, exhausted quotas, policy blocks and refusals stop immediately. A second failure ends the request. When both models share a provider, the gateway honors its retry delay and skips the backup if the delay would consume the remaining budget.
+
+The deadline starts before the gateway reads the request body. Routing, cache lookup, waiting and both attempts share that deadline. A successful recovery reports the original selection, actual serving model, `fallback_reason` and any reported `failed_primary_usage`. The serving model's usage stays in `usage`. A timed-out call may still incur charges, so the response marks cost accounting incomplete. The gateway never caches backup answers.
+
+Run the tests below to simulate failures, including a Groq rate limit followed by an OpenRouter success. These tests use local fixtures and mocked HTTP. Live dispatch remains pending.
+
+```bash
+uv run --no-sync python -m pytest tests/test_{api,cache,fallback}.py -q
+```
 
 ## Planned architecture
 

@@ -1,3 +1,4 @@
+import asyncio
 import re
 from secrets import compare_digest
 from uuid import uuid4
@@ -8,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings, load_settings
 from app.routing.gateway import Gateway, RoutingUnavailable
-from app.schemas import ChatRequest, ChatResponse, ErrorResponse
+from app.schemas import ChatRequest, ChatResponse, ErrorResponse, ProviderError
 
 
 def _error(request: Request, status: int) -> JSONResponse:
@@ -43,6 +44,8 @@ def create_app(settings: Settings) -> FastAPI:
     @app.middleware("http")
     async def authenticate(request: Request, call_next):
         # Authenticate before FastAPI reads or validates a chat body.
+        deadline = asyncio.get_running_loop().time() + settings.request_timeout_s
+        request.state.deadline = deadline
         request.state.request_id = uuid4().hex
         if request.scope["scheme"] != "https" and (
             request.client is None or request.client.host not in {"127.0.0.1", "::1"}
@@ -52,7 +55,11 @@ def create_app(settings: Settings) -> FastAPI:
             return _error(request, 503)
         if not _authorized(request, token):
             return _error(request, 401)
-        response = await call_next(request)
+        try:
+            async with asyncio.timeout_at(deadline):
+                response = await call_next(request)
+        except TimeoutError:
+            return _error(request, 504)
         response.headers["X-Request-ID"] = request.state.request_id
         return response
 
@@ -80,9 +87,24 @@ def create_app(settings: Settings) -> FastAPI:
     @app.post("/v1/chat/completions", response_model=ChatResponse)
     async def chat(request: Request, body: ChatRequest):
         try:
-            return await gateway.dispatch(body, request.state.request_id)
+            return await gateway.dispatch(
+                body, request.state.request_id, deadline=request.state.deadline
+            )
         except RoutingUnavailable:
             return _error(request, 503)
+        except TimeoutError:
+            return _error(request, 504)
+        except ProviderError as exc:
+            status = {
+                "invalid_request": 400,
+                "policy": 400,
+                "refusal": 400,
+                "rate_limit": 429,
+                "quota": 429,
+                "invalid_response": 502,
+                "timeout": 504,
+            }.get(exc.failure.category, 503)
+            return _error(request, status)
 
     return app
 

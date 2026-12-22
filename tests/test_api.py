@@ -1,3 +1,4 @@
+import asyncio
 import json
 import os
 from hashlib import sha256
@@ -236,6 +237,103 @@ async def test_authenticated_chat_without_router_is_unavailable(gateway):
     async with gateway() as client:
         response = await client.post(CHAT, headers=AUTH, json=BODY)
     assert_api_error(response, 503, "unavailable")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "category,status,code",
+    [
+        ("timeout", 504, "timeout"),
+        ("rate_limit", 429, "rate_limit"),
+        ("temporary", 503, "unavailable"),
+        ("invalid_response", 502, "upstream_error"),
+        ("auth", 503, "unavailable"),
+        ("invalid_request", 400, "invalid_request"),
+    ],
+)
+async def test_provider_failures_are_sanitized(
+    gateway, monkeypatch, category, status, code
+):
+    async def unavailable(self, request, model, timeout_s, *, request_id):
+        raise schemas.ProviderError(
+            schemas.ProviderFailure(
+                model=model,
+                category=category,
+                latency_ms=1,
+                upstream_request_id="sensitive-id",
+            )
+        )
+
+    monkeypatch.setattr("app.routing.gateway.Gateway._generate", unavailable)
+    async with gateway() as client:
+        response = await client.post(
+            CHAT, headers=AUTH, json={**BODY, "model": "routewise-small"}
+        )
+    assert_api_error(response, status, code)
+    assert "sensitive-id" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_fallback_timeout_returns_504(gateway, monkeypatch):
+    async def timeout(self, request, model, timeout_s, *, request_id):
+        raise TimeoutError
+
+    monkeypatch.setattr("app.routing.gateway.Gateway._generate", timeout)
+    async with gateway(
+        fallback_enabled=True,
+        fallback_model={"provider": "fixture", "model_id": "backup"},
+    ) as client:
+        response = await client.post(
+            CHAT, headers=AUTH, json={**BODY, "model": "routewise-small"}
+        )
+    assert_api_error(response, 504, "timeout")
+
+
+@pytest.mark.asyncio
+async def test_request_deadline_includes_body_read(gateway):
+    async def stalled_body():
+        await asyncio.Event().wait()
+        yield b"{}"
+
+    async with gateway(
+        request_timeout_s=0.05, primary_timeout_s=0.02, fallback_timeout_s=0.01
+    ) as client:
+        async with asyncio.timeout(1):
+            response = await client.post(
+                CHAT,
+                headers={**AUTH, "Content-Type": "application/json"},
+                content=stalled_body(),
+            )
+    assert_api_error(response, 504, "timeout")
+
+
+@pytest.mark.asyncio
+async def test_http_fallback_keeps_request_id(gateway, monkeypatch):
+    from app.routing.gateway import Gateway
+
+    original = Gateway._generate
+
+    async def fail_primary(self, request, model, timeout_s, *, request_id):
+        if model.model_id == "small":
+            raise schemas.ProviderError(
+                schemas.ProviderFailure(model=model, category="temporary", latency_ms=1)
+            )
+        return await original(self, request, model, timeout_s, request_id=request_id)
+
+    monkeypatch.setattr(Gateway, "_generate", fail_primary)
+    async with gateway(
+        fallback_enabled=True,
+        fallback_model={"provider": "fixture", "model_id": "backup"},
+    ) as client:
+        response = await client.post(
+            CHAT, headers=AUTH, json={**BODY, "model": "routewise-small"}
+        )
+    assert response.status_code == 200
+    route = response.json()["routing"]
+    assert route["request_id"] == response.headers["X-Request-ID"]
+    assert route["fallback_used"] and route["fallback_reason"] == "temporary"
+    assert route["selected_model"]["model_id"] == "small"
+    assert route["served_model"] == "backup"
 
 
 @pytest.mark.asyncio

@@ -85,6 +85,7 @@ class Experiment(BaseModel):
     pilot_report_digest: Digest | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
+    policy_digest: Digest | None = Field(default=None, exclude_if=lambda v: v is None)
     models: tuple[ModelRef, ...] = Field(min_length=2)
     endpoint_ids: dict[Identifier, Identifier]
     region: Identifier

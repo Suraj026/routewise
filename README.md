@@ -1,8 +1,10 @@
 # RouteWise
 
-RouteWise is an LLM gateway project that asks when a lower-cost model can answer a question well enough to skip a more expensive model. The experiment will compare routing policies on the same questions, then test latency and reliability separately through a live API.
+RouteWise is an LLM gateway project that asks when a lower-cost model can answer a question well enough to skip a more expensive model. The offline benchmark compares six routing strategies on the same questions. Live API latency and reliability tests are planned separately.
 
 **Research target** — Retain at least 95% of the stronger model's accuracy while reducing estimated inference cost by 20–40% relative to always using that model.
+
+**[Held-out result](#held-out-results)** — The learned router reduced estimated inference cost by **44.89%** and retained **93.69%** of GPT-OSS 120B's accuracy. It missed the quality target by two correct answers on this test set.
 
 ## Project overview
 
@@ -10,7 +12,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | --- | --- | --- |
 | 1 · Local setup | Make development and testing reproducible with validated configuration, locked dependencies and CI. | Complete |
 | 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
-| 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | In progress |
+| 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Planned |
 | 5 · Observability | Use Langfuse traces and CloudWatch metrics to track routing decisions, latency, cost and failures. | Planned |
 | 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway after local validation and approval. | Planned |
@@ -28,7 +30,7 @@ uv run --no-sync ruff format --check app evals training tests
 uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov=training --cov-report=term-missing
 ```
 
-The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads. The pilot screens model pairs. Held-out routing quality and cost savings remain unmeasured.
+The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads.
 
 ### Reproduce the question manifests
 
@@ -103,7 +105,7 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 | `ROUTEWISE_PILOT_MODELS` | JSON array of candidate model references. The serving pair is configured separately. |
 | `ROUTEWISE_SMALL_MODEL`, `ROUTEWISE_STRONG_MODEL` | Both unset until a pair is chosen. Set the two JSON model references together. |
 | `ROUTEWISE_PRICING_FILE` | Optional in fixture mode. Live pricing requires a verified snapshot. Never use the synthetic file for live estimates. |
-| `ROUTEWISE_ROUTING_THRESHOLD` | `0.5` is a configuration default. Validation will determine the operating threshold. |
+| `ROUTEWISE_ROUTING_THRESHOLD` | The configuration default is `0.5`. The frozen benchmark policy uses `0.75`, selected on validation. |
 | `ROUTEWISE_FALLBACK_ENABLED`, `ROUTEWISE_CACHE_TTL_S` | Fallback defaults to off. The configured cache lifetime is 900 seconds. Both mechanisms are planned for serving only. |
 
 ## Planned architecture
@@ -129,7 +131,7 @@ flowchart TD
     H --> O
 ```
 
-The benchmark will bypass caching and fallback so every label belongs to the requested model. The gateway will use the frozen router, an in-memory cache locally and DynamoDB on AWS. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and CloudWatch metrics will use correlation IDs with prompt logging off by default.
+The benchmark bypasses caching and fallback so every label belongs to the requested model. The gateway will use the frozen router, an in-memory cache locally and DynamoDB on AWS. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and CloudWatch metrics will use correlation IDs with prompt logging off by default.
 
 The planned authenticated endpoints are `POST /v1/chat/completions`, `GET /health` and `GET /models`. Terraform deployment and teardown will follow local validation and explicit approval. No provisioning is part of local setup.
 
@@ -149,7 +151,7 @@ Before any live run, verify regional access, quotas, prices, remaining account t
 
 ### Run and verify the revised Bedrock pilot
 
-The revised pilot selected **Qwen3 235B** for the lower-cost route and **GPT-OSS 120B** for the strong route. Both completed all 50 requests. Two invalid GPT-OSS 20B responses left 48 common questions for screening. Qwen answered 38 correctly at an estimated $0.00178948 total on those questions. GPT-OSS 120B answered all 48 correctly at an estimated $0.00614595. The `small` alias reflects estimated cost on this workload. Qwen used just 237 output tokens across the 48 questions. The held-out evaluation will measure router savings.
+The revised pilot selected **Qwen3 235B** for the lower-cost route and **GPT-OSS 120B** for the strong route. Both completed all 50 requests. Two invalid GPT-OSS 20B responses left 48 common questions for screening. Qwen answered 38 correctly at an estimated $0.00178948 total on those questions. GPT-OSS 120B answered all 48 correctly at an estimated $0.00614595. The `small` alias reflects estimated cost on this workload. Qwen used just 237 output tokens across the 48 questions.
 
 The first pilot found no eligible pair on 45 common questions. All five invalid GPT-OSS 20B responses used the full 1,024 output tokens. GPT-OSS 20B and Qwen missed the format requirement. The revised pilot repeats all 150 requests with the same question IDs, scoring rules and selection thresholds. It asks for one line containing only `Answer: <letter>` or `#### <number>`. Preserve the original `results/pilot.json` and `data/runs/pilot-oregon-v1.sqlite3` for comparison.
 
@@ -248,7 +250,7 @@ uv run --no-sync python -m training.freeze
 
 The local model lives in `artifacts/study-oregon-v2/router.joblib`. The [policy metadata](results/validation/policy.json) records the model checksum, selected parameters and experiment settings. The [validation report](results/validation/report.json) records the policy digest, sweeps and random-routing spread. An identical rerun preserves saved files. The command refuses to overwrite conflicting results.
 
-**Validation results** — Both tuned strategies answered 72 of 80 questions correctly. The learned router sent 46 questions to Qwen at a 0.75 probability threshold. The word-count rule sent 51 at a cutoff of 94 words, including prompt instructions, and had slightly lower estimated cost. These questions were used to select the cutoffs. The 120 held-out questions remain unevaluated.
+**Validation results** — Both tuned strategies answered 72 of 80 questions correctly. The learned router sent 46 questions to Qwen at a 0.75 probability threshold. The word-count rule sent 51 at a cutoff of 94 words, including prompt instructions, and had slightly lower estimated cost. Both cutoffs were frozen before test collection.
 
 | Strategy | Accuracy | Retention | Estimated cost reduction | Mean provider latency |
 | --- | ---: | ---: | ---: | ---: |
@@ -262,6 +264,55 @@ The local model lives in `artifacts/study-oregon-v2/router.joblib`. The [policy 
 The [comparison CSV](results/validation/comparison.csv) uses fractions and USD. Random routing sends exactly 46 questions to Qwen in each trial. The oracle can exceed 100% retention because it sees both answers and their scores. Latencies come from replaying recorded provider timings and exclude gateway overhead.
 
 ![Validation cost reduction and accuracy retention by routing cutoff](results/validation/curve.png)
+
+### Held-out results
+
+Both models answered all 120 questions on the first attempt. All 240 responses parsed successfully and had token usage. The [report](results/heldout/report.json) and [comparison CSV](results/heldout/comparison.csv) cover the same 60 MMLU and 60 GSM8K questions for every strategy.
+
+| Strategy | Accuracy | Retention | Estimated cost reduction | Mean provider latency |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 235B | 70.00% | 75.68% | 74.56% | 556 ms |
+| GPT-OSS 120B | 92.50% | 100.00% | 0.00% | 1,915 ms |
+| Random, 100 seeds | 79.17% | 85.59% | 44.14% | 1,105 ms |
+| Word count | 75.00% | 81.08% | 45.35% | 1,126 ms |
+| Logistic regression | 86.67% | 93.69% | 44.89% | 1,103 ms |
+| Offline oracle | 95.83% | 103.60% | 52.98% | 901 ms |
+
+GPT-OSS answered 111 questions correctly. Retaining 95% required at least 106 correct. The frozen router scored **104/120**, down from 96.00% retention on validation. It sent 71 questions to Qwen, matching the count in each random trial. At that usage rate the router answered nine more questions correctly than random routing averaged.
+
+| Dataset | Routed to Qwen | Router correct | GPT-OSS correct |
+| --- | ---: | ---: | ---: |
+| MMLU | 60/60 | 53/60 | 55/60 |
+| GSM8K | 11/60 | 51/60 | 56/60 |
+
+Collecting both answers cost an estimated $0.01950625 at the recorded reference prices. Serving one answer per question would have cost $0.00857070 with the learned router and $0.01555065 with GPT-OSS alone. These estimates exclude AWS credits. Latency uses recorded provider timings and excludes gateway overhead.
+
+### Run the held-out evaluation once
+
+Use the verified local router and the original pinned Parquet files. The command checks the frozen policy and model checksums. It keeps the ML threshold at 0.75 and the rule at 94 words. There is no test-time tuning. Run the following from the repository root. The estimate and status are offline. Preflight checks AWS access, prices and quotas without inference.
+
+```bash
+uv run --no-sync python -m evals.heldout estimate
+uv run --no-sync python -m evals.heldout status
+uv run --no-sync python -m evals.heldout preflight
+```
+
+**The live command starts billable inference.** Choose a separate USD budget. It reconstructs the original 60 MMLU and 60 GSM8K test questions in memory, checks their ordered IDs and checksum, then calls both models. The local reservation estimate is $0.5455872 for 240 requests or $1.6367616 if every request needs three attempts. This is not a hard AWS billing cap.
+
+```bash
+read -r -p "Held-out budget in USD: " TEST_BUDGET
+uv run --no-sync python -m evals.heldout run --live --budget-usd "$TEST_BUDGET"
+```
+
+Use one collector. The ledger at `data/runs/heldout-oregon-v2.sqlite3` is separate from the training and validation run. Resume with the original code and budget. If a request is still pending after a crash, reconcile it first. Preserve the ledger even after publishing results.
+
+```bash
+uv run --no-sync python -m evals.heldout status
+uv run --no-sync python -m evals.heldout report
+uv run --no-sync python -m evals.heldout verify
+```
+
+The completed run writes `results/heldout/report.json` and, when priced pairs are available, `results/heldout/comparison.csv`. The local report replays the locked strategies and checks for changes. It separates collection spend from simulated routing costs, reports missing or failed pairs, and includes accuracy on all scored pairs if any prices are missing. Only `verify` in this block queries CloudWatch.
 
 ### Report outcomes
 

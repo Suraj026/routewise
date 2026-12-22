@@ -18,7 +18,7 @@ from app.schemas import (
     ProviderFailure,
 )
 from evals.contracts import Experiment, Question
-from evals.manifest import load_split
+from evals.manifest import load_split, verify_heldout
 from evals.prompts import build_request
 from evals.store import (
     MAX_ATTEMPTS,
@@ -184,7 +184,7 @@ async def collect(
     attempt_timeout_s: float = 30,
     cell_timeout_s: float = 90,
 ) -> None:
-    """Collect one complete, ordered development split using supplied adapters."""
+    """Collect one complete, ordered, manifest-verified split using supplied adapters."""
     if not rows or tuple(models) != run.models:
         raise ValueError(
             "Expected a nonempty split and the experiment's ordered models"
@@ -209,12 +209,18 @@ async def collect(
         ):
             raise TypeError("A provider with token counting and completion is required")
 
-    frozen = load_split(
-        manifest_id, rows[0].split, expected_digest=run.manifest_digest, experiment=run
-    )
-    if rows != frozen:
-        raise ValueError("Questions differ from the frozen split or its order")
-    requests = [build_request(q, run) for q in frozen]
+    if run.policy_digest is not None or rows[0].split == "test":
+        verify_heldout(manifest_id, run, rows)
+    else:
+        frozen = load_split(
+            manifest_id,
+            rows[0].split,
+            expected_digest=run.manifest_digest,
+            experiment=run,
+        )
+        if rows != frozen:
+            raise ValueError("Questions differ from the frozen split or its order")
+    requests = [build_request(q, run) for q in rows]
     store = RunStore(run, prices, budget_usd=budget_usd)
     for prior in store.history():
         if prior.result is None:
@@ -228,7 +234,7 @@ async def collect(
     }
 
     # The manifest already fixes the seeded order. Rotate who answers first.
-    for index, (question, request) in enumerate(zip(frozen, requests, strict=True)):
+    for index, (question, request) in enumerate(zip(rows, requests, strict=True)):
         offset = index % len(models)
         for model in models[offset:] + models[:offset]:
             key = (model.provider, model.model_id)

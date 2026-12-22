@@ -80,12 +80,14 @@ class PolicyResult:
     excluded: dict[str, str]
 
 
-def paired_rows(rows, policy):
+def paired_rows(rows, policy, *, split="validation", require_price=True):
     if not rows or len({r.attempt.run_id for r in rows}) != 1:
         raise ValueError("Expected one nonempty run")
 
-    if any(r.question.split != "validation" for r in rows):
-        raise ValueError("Only validation replay is enabled")
+    if split not in ("validation", "test") or any(
+        r.question.split != split for r in rows
+    ):
+        raise ValueError(f"Expected only {split} rows for replay")
 
     models = [policy.small, policy.strong]
     meta = policy.pipeline.training_metadata_
@@ -122,7 +124,7 @@ def paired_rows(rows, policy):
         elif any(r.attempt.request_status != "success" for r in (a, b)):
             excluded[key] = "failed"
 
-        elif any(r.attempt.estimated_cost is None for r in (a, b)):
+        elif require_price and any(r.attempt.estimated_cost is None for r in (a, b)):
             excluded[key] = "unpriced"
 
         else:
@@ -134,9 +136,17 @@ def paired_rows(rows, policy):
     return pairs, excluded
 
 
-def prepare(rows: list[ResponseRow], policy: PolicyConfig):
+def prepare(
+    rows: list[ResponseRow],
+    policy: PolicyConfig,
+    *,
+    split="validation",
+    require_price=True,
+):
     """Align verified prompts, pairs and probabilities in question ID order."""
-    pairs, excluded = paired_rows(rows, policy)
+    pairs, excluded = paired_rows(
+        rows, policy, split=split, require_price=require_price
+    )
 
     texts = []
 
@@ -158,11 +168,7 @@ def prepare(rows: list[ResponseRow], policy: PolicyConfig):
     return pairs, excluded, texts, probabilities
 
 
-def replay(
-    rows: list[ResponseRow],
-    policy: PolicyConfig,
-) -> list[PolicyResult]:
-    pairs, excluded, texts, probabilities = prepare(rows, policy)
+def _routes(pairs, texts, probabilities, policy, *, accuracy_only=False):
     ids = list(pairs)
 
     ml = {
@@ -177,8 +183,42 @@ def replay(
         if rule_small(text, policy.word_limit)
     }
 
-    oracle = {k for k, (a, b) in pairs.items() if oracle_small(a, b)}
+    if accuracy_only:
+        # On equal correctness, the oracle tie has no effect on accuracy.
+        oracle = {k for k, (a, _) in pairs.items() if outcome(a)[0]}
+    else:
+        oracle = {k for k, (a, b) in pairs.items() if oracle_small(a, b)}
+    yield "small", set(ids), None
+    yield "strong", set(), None
+    yield "rule", rule, None
+    yield "ml", ml, None
+    yield "oracle", oracle, None
+    for seed in range(policy.seed, policy.seed + 100):
+        yield "random", random_routes(ids, len(ml), seed), seed
 
+
+def scored_accuracy(rows, policy):
+    """Keep an accuracy-only comparison if any scored test pair lacks pricing."""
+    pairs, _, texts, probabilities = prepare(
+        rows, policy, split="test", require_price=False
+    )
+    answers = {k: (outcome(a)[0], outcome(b)[0]) for k, (a, b) in pairs.items()}
+    scores = {}
+    for name, routes, _ in _routes(
+        pairs, texts, probabilities, policy, accuracy_only=True
+    ):
+        hits = sum(a if k in routes else b for k, (a, b) in answers.items())
+        scores.setdefault(name, []).append(hits / len(pairs))
+    return {name: fmean(values) for name, values in scores.items()}
+
+
+def replay(
+    rows: list[ResponseRow],
+    policy: PolicyConfig,
+    *,
+    split="validation",
+) -> list[PolicyResult]:
+    pairs, excluded, texts, probabilities = prepare(rows, policy, split=split)
     baseline = [b for _, b in pairs.values()]
 
     answers = {k: (outcome(a)[0], outcome(b)[0]) for k, (a, b) in pairs.items()}
@@ -194,7 +234,7 @@ def replay(
             k not in routes and a and not b for k, (a, b) in answers.items()
         )
 
-        n = len(ids)
+        n = len(pairs)
 
         return PolicyResult(
             name=name,
@@ -209,21 +249,7 @@ def replay(
             excluded=excluded,
         )
 
-    results = [
-        evaluate("small", set(ids)),
-        evaluate("strong", set()),
-        evaluate("rule", rule),
-        evaluate("ml", ml),
-        evaluate("oracle", oracle),
+    return [
+        evaluate(name, routes, seed)
+        for name, routes, seed in _routes(pairs, texts, probabilities, policy)
     ]
-
-    for seed in range(policy.seed, policy.seed + 100):
-        routes = random_routes(
-            ids,
-            len(ml),
-            seed,
-        )
-
-        results.append(evaluate("random", routes, seed))
-
-    return results

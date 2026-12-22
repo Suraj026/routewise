@@ -73,7 +73,7 @@ def load_policy(model: Path, directory: Path, expected_digest: str) -> PolicyCon
     )
 
 
-def _summary(results):
+def summarize_strategies(results):
     """Report one row per strategy, with population spread across random seeds."""
     fixed = {r.name: r for r in results if r.seed is None}
     random = [r for r in results if r.seed is not None]
@@ -182,7 +182,7 @@ def freeze(rows: list[ResponseRow], run: Experiment, model: Path, dest: Path):
             "policy_sha256": policy_digest,
             "excluded": excluded,
             "sweeps": {"ml": asdict(ml), "rule": asdict(rule)},
-            **_summary(results),
+            **summarize_strategies(results),
         }
         write_json(stage / "report.json", report)
         write_comparison(stage / "comparison.csv", report["strategies"])

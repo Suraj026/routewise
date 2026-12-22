@@ -264,16 +264,7 @@ def freeze_manifest(
     return digest
 
 
-def load_split(
-    run_id: str,
-    split: str,
-    *,
-    expected_digest: str,
-    experiment: Experiment | None = None,
-) -> list[Question]:
-    """Read a development split using a digest pinned by the caller."""
-    if split not in ("pilot", "train", "validation"):
-        raise ValueError("Only pilot, train and validation splits are available")
+def _verified_inputs(run_id, expected_digest, experiment):
     folder = _directory(run_id)
     metadata = json.loads((folder / "manifest.json").read_bytes())
     inputs = metadata["inputs"]
@@ -291,6 +282,37 @@ def load_split(
     ):
         raise ValueError("Experiment settings do not match the manifest")
 
+    return inputs
+
+
+def verify_heldout(run_id: str, experiment: Experiment, rows: list[Question]) -> None:
+    """Verify the original ordered test payload without publishing a test JSONL."""
+    if not experiment.policy_digest:
+        raise ValueError("A frozen policy is required for held-out questions")
+    inputs = _verified_inputs(run_id, experiment.manifest_digest, experiment)
+    expected = inputs["splits"]["test"]
+    if (
+        any(q.split != "test" for q in rows)
+        or [q.question_id for q in rows] != expected["ids"]
+    ):
+        raise ValueError("Unexpected held-out questions or order")
+    payload = "".join(q.model_dump_json(round_trip=True) + "\n" for q in rows).encode()
+    if sha256(payload).hexdigest() != expected["sha256"]:
+        raise ValueError("Held-out question checksum mismatch")
+
+
+def load_split(
+    run_id: str,
+    split: str,
+    *,
+    expected_digest: str,
+    experiment: Experiment | None = None,
+) -> list[Question]:
+    """Read a development split using a digest pinned by the caller."""
+    if split not in ("pilot", "train", "validation"):
+        raise ValueError("Only pilot, train and validation splits are available")
+    folder = _directory(run_id)
+    inputs = _verified_inputs(run_id, expected_digest, experiment)
     payload = (folder / f"{split}.jsonl").read_bytes()
     if sha256(payload).hexdigest() != inputs["splits"][split]["sha256"]:
         raise ValueError(f"Split checksum mismatch for {split}")

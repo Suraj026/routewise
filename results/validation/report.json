@@ -1,0 +1,2218 @@
+{
+  "excluded": {},
+  "policy_sha256": "2df182afa69fbb9882fad6cd3263663ffe35f8136a544d576c324870d4dcae4f",
+  "random_seeds": [
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    65,
+    66,
+    67,
+    68,
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78,
+    79,
+    80,
+    81,
+    82,
+    83,
+    84,
+    85,
+    86,
+    87,
+    88,
+    89,
+    90,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120,
+    121,
+    122,
+    123,
+    124,
+    125,
+    126,
+    127,
+    128,
+    129,
+    130,
+    131,
+    132,
+    133,
+    134,
+    135,
+    136,
+    137,
+    138,
+    139,
+    140,
+    141
+  ],
+  "random_stddev": {
+    "accuracy": 0.019571982526049827,
+    "cost_per_correct": "0.000004736414283230681263963180133",
+    "cost_reduction": "0.03026445819075491989464920400",
+    "count": 0.0,
+    "incorrect_rate": 0.019571982526049834,
+    "mean_ms": 75.90428090120433,
+    "p95_ms": 240.35151830460163,
+    "quality_retention": 0.02087678136111983,
+    "small_rate": 0.0,
+    "total_cost": "0.0002941024385832086228062273021",
+    "wrong_small": 1.4178857499812882,
+    "wrong_strong": 0.4935585071701226
+  },
+  "run_id": "study-oregon-v2",
+  "split": "validation",
+  "strategies": {
+    "ml": {
+      "accuracy": 0.9,
+      "cost_per_correct": "0.00008104819444444444444444444444",
+      "cost_reduction": "0.3995040004116179156697795272",
+      "count": 80,
+      "incorrect_rate": 0.05,
+      "mean_ms": 1013.2002454750364,
+      "p95_ms": 2419.8577600000135,
+      "quality_retention": 0.96,
+      "small_rate": 0.575,
+      "total_cost": "0.00583547",
+      "undefined": {},
+      "wrong_small": 3,
+      "wrong_strong": 1
+    },
+    "oracle": {
+      "accuracy": 0.95,
+      "cost_per_correct": "0.00005193973684210526315789473684",
+      "cost_reduction": "0.5937928018316997247305188958",
+      "count": 80,
+      "incorrect_rate": 0.0,
+      "mean_ms": 774.9338321500204,
+      "p95_ms": 2480.648876000487,
+      "quality_retention": 1.0133333333333334,
+      "small_rate": 0.8625,
+      "total_cost": "0.00394742",
+      "undefined": {},
+      "wrong_small": 0,
+      "wrong_strong": 0
+    },
+    "random": {
+      "accuracy": 0.8652500000000001,
+      "cost_per_correct": 8.290051099362962e-05,
+      "cost_reduction": 0.40983016644799464,
+      "count": 80.0,
+      "incorrect_rate": 0.08474999999999999,
+      "mean_ms": 999.8591819040025,
+      "p95_ms": 2434.9938557901714,
+      "quality_retention": 0.9229333333333334,
+      "small_rate": 0.575,
+      "total_cost": 0.0057351229,
+      "undefined": {},
+      "wrong_small": 6.36,
+      "wrong_strong": 0.42
+    },
+    "rule": {
+      "accuracy": 0.9,
+      "cost_per_correct": "0.00007999986111111111111111111111",
+      "cost_reduction": "0.4072712304803066553471739857",
+      "count": 80,
+      "incorrect_rate": 0.05,
+      "mean_ms": 968.2778428750113,
+      "p95_ms": 2568.362723000064,
+      "quality_retention": 0.96,
+      "small_rate": 0.6375,
+      "total_cost": "0.00575999",
+      "undefined": {},
+      "wrong_small": 4,
+      "wrong_strong": 0
+    },
+    "small": {
+      "accuracy": 0.8125,
+      "cost_per_correct": "0.00004294738461538461538461538462",
+      "cost_reduction": "0.7127339147436392168969154382",
+      "count": 80,
+      "incorrect_rate": 0.1375,
+      "mean_ms": 626.3850977999937,
+      "p95_ms": 2419.8577600000135,
+      "quality_retention": 0.8666666666666667,
+      "small_rate": 1.0,
+      "total_cost": "0.00279158",
+      "undefined": {},
+      "wrong_small": 11,
+      "wrong_strong": 0
+    },
+    "strong": {
+      "accuracy": 0.9375,
+      "cost_per_correct": "0.00012957",
+      "cost_reduction": "0",
+      "count": 80,
+      "incorrect_rate": 0.0125,
+      "mean_ms": 1494.0586184125095,
+      "p95_ms": 2823.5710879998805,
+      "quality_retention": 1.0,
+      "small_rate": 0.0,
+      "total_cost": "0.00971775",
+      "undefined": {},
+      "wrong_small": 0,
+      "wrong_strong": 1
+    }
+  },
+  "sweeps": {
+    "ml": {
+      "alternative": null,
+      "best": {
+        "cutoff": 0.75,
+        "metrics": {
+          "accuracy": 0.9,
+          "cost_per_correct": "0.00008104819444444444444444444444",
+          "cost_reduction": "0.3995040004116179156697795272",
+          "count": 80,
+          "quality_retention": 0.96,
+          "total_cost": "0.00583547",
+          "undefined": {}
+        },
+        "small_count": 46
+      },
+      "points": [
+        {
+          "cutoff": 0.0,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.01,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.02,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.03,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.04,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.05,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.06,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.07,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.08,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.09,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.1,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.11,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.12,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.13,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.14,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.15,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.16,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.17,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.18,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.19,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.2,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.21,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.22,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.23,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.24,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.25,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.26,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.27,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.28,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.29,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.3,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.31,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.32,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.33,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.34,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.35,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.36,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.37,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.38,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.39,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.4,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.41,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.42,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.43,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.44,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.45,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.46,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.47,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.48,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.49,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.5,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.51,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.52,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.53,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.54,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.55,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.56,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        },
+        {
+          "cutoff": 0.57,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00004301893939393939393939393939",
+            "cost_reduction": "0.7078284582336446193820586041",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00283925",
+            "undefined": {}
+          },
+          "small_count": 79
+        },
+        {
+          "cutoff": 0.58,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00004301893939393939393939393939",
+            "cost_reduction": "0.7078284582336446193820586041",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00283925",
+            "undefined": {}
+          },
+          "small_count": 79
+        },
+        {
+          "cutoff": 0.59,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00004301893939393939393939393939",
+            "cost_reduction": "0.7078284582336446193820586041",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00283925",
+            "undefined": {}
+          },
+          "small_count": 79
+        },
+        {
+          "cutoff": 0.6,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00004301893939393939393939393939",
+            "cost_reduction": "0.7078284582336446193820586041",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00283925",
+            "undefined": {}
+          },
+          "small_count": 79
+        },
+        {
+          "cutoff": 0.61,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00004301893939393939393939393939",
+            "cost_reduction": "0.7078284582336446193820586041",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00283925",
+            "undefined": {}
+          },
+          "small_count": 79
+        },
+        {
+          "cutoff": 0.62,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00004485348484848484848484848485",
+            "cost_reduction": "0.6953687839263203930951094646",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00296033",
+            "undefined": {}
+          },
+          "small_count": 78
+        },
+        {
+          "cutoff": 0.63,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00004542671641791044776119402985",
+            "cost_reduction": "0.6868009570116539322374006329",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00304359",
+            "undefined": {}
+          },
+          "small_count": 77
+        },
+        {
+          "cutoff": 0.64,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00004542671641791044776119402985",
+            "cost_reduction": "0.6868009570116539322374006329",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00304359",
+            "undefined": {}
+          },
+          "small_count": 77
+        },
+        {
+          "cutoff": 0.65,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00004542671641791044776119402985",
+            "cost_reduction": "0.6868009570116539322374006329",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00304359",
+            "undefined": {}
+          },
+          "small_count": 77
+        },
+        {
+          "cutoff": 0.66,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00004591134328358208955223880597",
+            "cost_reduction": "0.6834596485812044969257286923",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00307606",
+            "undefined": {}
+          },
+          "small_count": 76
+        },
+        {
+          "cutoff": 0.67,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00004992716417910447761194029851",
+            "cost_reduction": "0.6557721694836767770317203056",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00334512",
+            "undefined": {}
+          },
+          "small_count": 73
+        },
+        {
+          "cutoff": 0.68,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00004992716417910447761194029851",
+            "cost_reduction": "0.6557721694836767770317203056",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00334512",
+            "undefined": {}
+          },
+          "small_count": 73
+        },
+        {
+          "cutoff": 0.69,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00005120029850746268656716417910",
+            "cost_reduction": "0.6469944174320187286151629750",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00343042",
+            "undefined": {}
+          },
+          "small_count": 72
+        },
+        {
+          "cutoff": 0.7,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00006478089552238805970149253731",
+            "cost_reduction": "0.5533616320650356306758251653",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00434032",
+            "undefined": {}
+          },
+          "small_count": 65
+        },
+        {
+          "cutoff": 0.71,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00007046835820895522388059701493",
+            "cost_reduction": "0.5141488513287540840215070361",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00472138",
+            "undefined": {}
+          },
+          "small_count": 60
+        },
+        {
+          "cutoff": 0.72,
+          "metrics": {
+            "accuracy": 0.85,
+            "cost_per_correct": "0.00007442044117647058823529411765",
+            "cost_reduction": "0.4792426230351676056700367884",
+            "count": 80,
+            "quality_retention": 0.9066666666666666,
+            "total_cost": "0.00506059",
+            "undefined": {}
+          },
+          "small_count": 56
+        },
+        {
+          "cutoff": 0.73,
+          "metrics": {
+            "accuracy": 0.85,
+            "cost_per_correct": "0.00007442044117647058823529411765",
+            "cost_reduction": "0.4792426230351676056700367884",
+            "count": 80,
+            "quality_retention": 0.9066666666666666,
+            "total_cost": "0.00506059",
+            "undefined": {}
+          },
+          "small_count": 56
+        },
+        {
+          "cutoff": 0.74,
+          "metrics": {
+            "accuracy": 0.85,
+            "cost_per_correct": "0.00007673426470588235294117647059",
+            "cost_reduction": "0.4630516323222968279694373698",
+            "count": 80,
+            "quality_retention": 0.9066666666666666,
+            "total_cost": "0.00521793",
+            "undefined": {}
+          },
+          "small_count": 53
+        },
+        {
+          "cutoff": 0.75,
+          "metrics": {
+            "accuracy": 0.9,
+            "cost_per_correct": "0.00008104819444444444444444444444",
+            "cost_reduction": "0.3995040004116179156697795272",
+            "count": 80,
+            "quality_retention": 0.96,
+            "total_cost": "0.00583547",
+            "undefined": {}
+          },
+          "small_count": 46
+        },
+        {
+          "cutoff": 0.76,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00008215863013698630136986301370",
+            "cost_reduction": "0.3828221553343109258830490597",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00599758",
+            "undefined": {}
+          },
+          "small_count": 44
+        },
+        {
+          "cutoff": 0.77,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00008458643835616438356164383562",
+            "cost_reduction": "0.3645843945357721694836767770",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00617481",
+            "undefined": {}
+          },
+          "small_count": 41
+        },
+        {
+          "cutoff": 0.78,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00008559095890410958904109589041",
+            "cost_reduction": "0.3570384090967559363021275501",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00624814",
+            "undefined": {}
+          },
+          "small_count": 40
+        },
+        {
+          "cutoff": 0.79,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.00008777405405405405405405405405",
+            "cost_reduction": "0.3316065961770986082169226416",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00649528",
+            "undefined": {}
+          },
+          "small_count": 37
+        },
+        {
+          "cutoff": 0.8,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0000903992",
+            "cost_reduction": "0.3023138072084587481670139693",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00677994",
+            "undefined": {}
+          },
+          "small_count": 36
+        },
+        {
+          "cutoff": 0.81,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0000928412",
+            "cost_reduction": "0.2834668518947287180674538859",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00696309",
+            "undefined": {}
+          },
+          "small_count": 34
+        },
+        {
+          "cutoff": 0.82,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0000952332",
+            "cost_reduction": "0.2650057883769391062746006020",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00714249",
+            "undefined": {}
+          },
+          "small_count": 31
+        },
+        {
+          "cutoff": 0.83,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001038482666666666666666666667",
+            "cost_reduction": "0.1985161174140104448046101207",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00778862",
+            "undefined": {}
+          },
+          "small_count": 23
+        },
+        {
+          "cutoff": 0.84,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.000116704",
+            "cost_reduction": "0.0992976769313884386817936251",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00875280",
+            "undefined": {}
+          },
+          "small_count": 14
+        },
+        {
+          "cutoff": 0.85,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001222072",
+            "cost_reduction": "0.0568248823030022381724164544",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00916554",
+            "undefined": {}
+          },
+          "small_count": 7
+        },
+        {
+          "cutoff": 0.86,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001267522666666666666666666667",
+            "cost_reduction": "0.0217468035296236268683594453",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00950642",
+            "undefined": {}
+          },
+          "small_count": 2
+        },
+        {
+          "cutoff": 0.87,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001284181333333333333333333333",
+            "cost_reduction": "0.0088899179336780633377067737",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00963136",
+            "undefined": {}
+          },
+          "small_count": 1
+        },
+        {
+          "cutoff": 0.88,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.89,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.9,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.91,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.92,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.93,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.94,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.95,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.96,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.97,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.98,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 0.99,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 1.0,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": null,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        }
+      ],
+      "saves": true
+    },
+    "rule": {
+      "alternative": null,
+      "best": {
+        "cutoff": 94,
+        "metrics": {
+          "accuracy": 0.9,
+          "cost_per_correct": "0.00007999986111111111111111111111",
+          "cost_reduction": "0.4072712304803066553471739857",
+          "count": 80,
+          "quality_retention": 0.96,
+          "total_cost": "0.00575999",
+          "undefined": {}
+        },
+        "small_count": 51
+      },
+      "points": [
+        {
+          "cutoff": 0,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.00012957",
+            "cost_reduction": "0",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00971775",
+            "undefined": {}
+          },
+          "small_count": 0
+        },
+        {
+          "cutoff": 57,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001287909333333333333333333333",
+            "cost_reduction": "0.0060127087031463044429008773",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00965932",
+            "undefined": {}
+          },
+          "small_count": 1
+        },
+        {
+          "cutoff": 61,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001267956",
+            "cost_reduction": "0.0214123639731419310025468859",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00950967",
+            "undefined": {}
+          },
+          "small_count": 3
+        },
+        {
+          "cutoff": 63,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001255530666666666666666666667",
+            "cost_reduction": "0.0310020323634586195364153225",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00941648",
+            "undefined": {}
+          },
+          "small_count": 4
+        },
+        {
+          "cutoff": 64,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001237586666666666666666666667",
+            "cost_reduction": "0.0448509171361683517275089398",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00928190",
+            "undefined": {}
+          },
+          "small_count": 7
+        },
+        {
+          "cutoff": 65,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001220102666666666666666666667",
+            "cost_reduction": "0.0583447814566128990764323017",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00915077",
+            "undefined": {}
+          },
+          "small_count": 9
+        },
+        {
+          "cutoff": 66,
+          "metrics": {
+            "accuracy": 0.9375,
+            "cost_per_correct": "0.0001190976",
+            "cost_reduction": "0.0808242648761287335031257235",
+            "count": 80,
+            "quality_retention": 1.0,
+            "total_cost": "0.00893232",
+            "undefined": {}
+          },
+          "small_count": 12
+        },
+        {
+          "cutoff": 67,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001184624324324324324324324324",
+            "cost_reduction": "0.0979166988243163283681922256",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00876622",
+            "undefined": {}
+          },
+          "small_count": 14
+        },
+        {
+          "cutoff": 69,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001153812162162162162162162162",
+            "cost_reduction": "0.1213799490622829358647835147",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00853821",
+            "undefined": {}
+          },
+          "small_count": 17
+        },
+        {
+          "cutoff": 70,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001138572972972972972972972973",
+            "cost_reduction": "0.1329844871498031951840703867",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00842544",
+            "undefined": {}
+          },
+          "small_count": 19
+        },
+        {
+          "cutoff": 72,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001120245945945945945945945946",
+            "cost_reduction": "0.1469403925805870700522240231",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00828982",
+            "undefined": {}
+          },
+          "small_count": 21
+        },
+        {
+          "cutoff": 73,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001092633783783783783783783784",
+            "cost_reduction": "0.1679668647577885827480641095",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00808549",
+            "undefined": {}
+          },
+          "small_count": 23
+        },
+        {
+          "cutoff": 74,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001085377027027027027027027027",
+            "cost_reduction": "0.1734928352756553729001054771",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00803179",
+            "undefined": {}
+          },
+          "small_count": 24
+        },
+        {
+          "cutoff": 75,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001069904054054054054054054054",
+            "cost_reduction": "0.1852753981117028118648864192",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00791729",
+            "undefined": {}
+          },
+          "small_count": 26
+        },
+        {
+          "cutoff": 76,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001066422972972972972972972973",
+            "cost_reduction": "0.1879262174886161920197576600",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00789153",
+            "undefined": {}
+          },
+          "small_count": 27
+        },
+        {
+          "cutoff": 77,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001054228378378378378378378378",
+            "cost_reduction": "0.1972123176661264181523500810",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00780129",
+            "undefined": {}
+          },
+          "small_count": 28
+        },
+        {
+          "cutoff": 78,
+          "metrics": {
+            "accuracy": 0.925,
+            "cost_per_correct": "0.0001047474324324324324324324324",
+            "cost_reduction": "0.2023554835224203133441383036",
+            "count": 80,
+            "quality_retention": 0.9866666666666667,
+            "total_cost": "0.00775131",
+            "undefined": {}
+          },
+          "small_count": 29
+        },
+        {
+          "cutoff": 79,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.0001043209589041095890410958904",
+            "cost_reduction": "0.2163381441177227238815569448",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00761543",
+            "undefined": {}
+          },
+          "small_count": 31
+        },
+        {
+          "cutoff": 80,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.0001024586301369863013698630137",
+            "cost_reduction": "0.2303280080265493555607007795",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00747948",
+            "undefined": {}
+          },
+          "small_count": 33
+        },
+        {
+          "cutoff": 82,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.0001018308219178082191780821918",
+            "cost_reduction": "0.2350441202953358544930668107",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00743365",
+            "undefined": {}
+          },
+          "small_count": 34
+        },
+        {
+          "cutoff": 83,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00009872671232876712328767123288",
+            "cost_reduction": "0.2583622752180288647063363433",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00720705",
+            "undefined": {}
+          },
+          "small_count": 37
+        },
+        {
+          "cutoff": 84,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00009652821917808219178082191781",
+            "cost_reduction": "0.2748774150394895937845694734",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00704656",
+            "undefined": {}
+          },
+          "small_count": 39
+        },
+        {
+          "cutoff": 86,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00009510835616438356164383561644",
+            "cost_reduction": "0.2855434642792827557819454092",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00694291",
+            "undefined": {}
+          },
+          "small_count": 41
+        },
+        {
+          "cutoff": 90,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00009347109589041095890410958904",
+            "cost_reduction": "0.2978426075994957680533045201",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00682339",
+            "undefined": {}
+          },
+          "small_count": 43
+        },
+        {
+          "cutoff": 91,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00008981849315068493150684931507",
+            "cost_reduction": "0.3252810578580432713333847856",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00655675",
+            "undefined": {}
+          },
+          "small_count": 46
+        },
+        {
+          "cutoff": 92,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00008228972602739726027397260274",
+            "cost_reduction": "0.3818373594710709783643333076",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00600715",
+            "undefined": {}
+          },
+          "small_count": 48
+        },
+        {
+          "cutoff": 93,
+          "metrics": {
+            "accuracy": 0.9125,
+            "cost_per_correct": "0.00008057821917808219178082191781",
+            "cost_reduction": "0.3946942450670165418949859793",
+            "count": 80,
+            "quality_retention": 0.9733333333333334,
+            "total_cost": "0.00588221",
+            "undefined": {}
+          },
+          "small_count": 49
+        },
+        {
+          "cutoff": 94,
+          "metrics": {
+            "accuracy": 0.9,
+            "cost_per_correct": "0.00007999986111111111111111111111",
+            "cost_reduction": "0.4072712304803066553471739857",
+            "count": 80,
+            "quality_retention": 0.96,
+            "total_cost": "0.00575999",
+            "undefined": {}
+          },
+          "small_count": 51
+        },
+        {
+          "cutoff": 96,
+          "metrics": {
+            "accuracy": 0.8875,
+            "cost_per_correct": "0.00007820309859154929577464788732",
+            "cost_reduction": "0.4286311131692006894600087469",
+            "count": 80,
+            "quality_retention": 0.9466666666666667,
+            "total_cost": "0.00555242",
+            "undefined": {}
+          },
+          "small_count": 54
+        },
+        {
+          "cutoff": 97,
+          "metrics": {
+            "accuracy": 0.8875,
+            "cost_per_correct": "0.00007774577464788732394366197183",
+            "cost_reduction": "0.4319724215996501247716806874",
+            "count": 80,
+            "quality_retention": 0.9466666666666667,
+            "total_cost": "0.00551995",
+            "undefined": {}
+          },
+          "small_count": 55
+        },
+        {
+          "cutoff": 98,
+          "metrics": {
+            "accuracy": 0.875,
+            "cost_per_correct": "0.00007700714285714285714285714286",
+            "cost_reduction": "0.4452934063955133647191994032",
+            "count": 80,
+            "quality_retention": 0.9333333333333333,
+            "total_cost": "0.00539050",
+            "undefined": {}
+          },
+          "small_count": 57
+        },
+        {
+          "cutoff": 99,
+          "metrics": {
+            "accuracy": 0.875,
+            "cost_per_correct": "0.00007589971428571428571428571429",
+            "cost_reduction": "0.4532705616011936919554423606",
+            "count": 80,
+            "quality_retention": 0.9333333333333333,
+            "total_cost": "0.00531298",
+            "undefined": {}
+          },
+          "small_count": 58
+        },
+        {
+          "cutoff": 101,
+          "metrics": {
+            "accuracy": 0.875,
+            "cost_per_correct": "0.00007444342857142857142857142857",
+            "cost_reduction": "0.4637606441820380232049599959",
+            "count": 80,
+            "quality_retention": 0.9333333333333333,
+            "total_cost": "0.00521104",
+            "undefined": {}
+          },
+          "small_count": 60
+        },
+        {
+          "cutoff": 104,
+          "metrics": {
+            "accuracy": 0.85,
+            "cost_per_correct": "0.00007000058823529411764705882353",
+            "cost_reduction": "0.5101705641738056648915644053",
+            "count": 80,
+            "quality_retention": 0.9066666666666666,
+            "total_cost": "0.00476004",
+            "undefined": {}
+          },
+          "small_count": 63
+        },
+        {
+          "cutoff": 105,
+          "metrics": {
+            "accuracy": 0.85,
+            "cost_per_correct": "0.00006667220588235294117647058824",
+            "cost_reduction": "0.5334609348871909649867510483",
+            "count": 80,
+            "quality_retention": 0.9066666666666666,
+            "total_cost": "0.00453371",
+            "undefined": {}
+          },
+          "small_count": 65
+        },
+        {
+          "cutoff": 106,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00006587",
+            "cost_reduction": "0.5458526922384296776517197911",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00441329",
+            "undefined": {}
+          },
+          "small_count": 67
+        },
+        {
+          "cutoff": 109,
+          "metrics": {
+            "accuracy": 0.8375,
+            "cost_per_correct": "0.00006395119402985074626865671642",
+            "cost_reduction": "0.5590820920480563916544467598",
+            "count": 80,
+            "quality_retention": 0.8933333333333333,
+            "total_cost": "0.00428473",
+            "undefined": {}
+          },
+          "small_count": 68
+        },
+        {
+          "cutoff": 114,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00006253969696969696969696969697",
+            "cost_reduction": "0.5752494147307761570322348280",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00412762",
+            "undefined": {}
+          },
+          "small_count": 69
+        },
+        {
+          "cutoff": 120,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00006115878787878787878787878788",
+            "cost_reduction": "0.5846281289393120835584368810",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00403648",
+            "undefined": {}
+          },
+          "small_count": 70
+        },
+        {
+          "cutoff": 122,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00006050015151515151515151515152",
+            "cost_reduction": "0.5891013866378534125697820998",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00399301",
+            "undefined": {}
+          },
+          "small_count": 71
+        },
+        {
+          "cutoff": 124,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00005811560606060606060606060606",
+            "cost_reduction": "0.6052964935298808880656530575",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00383563",
+            "undefined": {}
+          },
+          "small_count": 72
+        },
+        {
+          "cutoff": 133,
+          "metrics": {
+            "accuracy": 0.825,
+            "cost_per_correct": "0.00005311242424242424242424242424",
+            "cost_reduction": "0.6392765815132103624810269867",
+            "count": 80,
+            "quality_retention": 0.88,
+            "total_cost": "0.00350542",
+            "undefined": {}
+          },
+          "small_count": 73
+        },
+        {
+          "cutoff": 140,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00005237523076923076923076923077",
+            "cost_reduction": "0.6496730210182398188881171053",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00340439",
+            "undefined": {}
+          },
+          "small_count": 74
+        },
+        {
+          "cutoff": 141,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00005183061538461538461538461538",
+            "cost_reduction": "0.6533158395719173677034292918",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00336899",
+            "undefined": {}
+          },
+          "small_count": 75
+        },
+        {
+          "cutoff": 147,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00005121369230769230769230769231",
+            "cost_reduction": "0.6574423091765069074631473335",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00332889",
+            "undefined": {}
+          },
+          "small_count": 76
+        },
+        {
+          "cutoff": 278,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004736492307692307692307692308",
+            "cost_reduction": "0.6831859226672840935401713360",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00307872",
+            "undefined": {}
+          },
+          "small_count": 77
+        },
+        {
+          "cutoff": 302,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004642538461538461538461538462",
+            "cost_reduction": "0.6894702991947724524709938000",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00301765",
+            "undefined": {}
+          },
+          "small_count": 78
+        },
+        {
+          "cutoff": 364,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004427646153846153846153846154",
+            "cost_reduction": "0.7038439968099611535592086646",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00287797",
+            "undefined": {}
+          },
+          "small_count": 79
+        },
+        {
+          "cutoff": 369,
+          "metrics": {
+            "accuracy": 0.8125,
+            "cost_per_correct": "0.00004294738461538461538461538462",
+            "cost_reduction": "0.7127339147436392168969154382",
+            "count": 80,
+            "quality_retention": 0.8666666666666667,
+            "total_cost": "0.00279158",
+            "undefined": {}
+          },
+          "small_count": 80
+        }
+      ],
+      "saves": true
+    }
+  },
+  "synthetic": false
+}

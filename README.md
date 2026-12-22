@@ -10,7 +10,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | --- | --- | --- |
 | 1 · Local setup | Make development and testing reproducible with validated configuration, locked dependencies and CI. | Complete |
 | 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
-| 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Planned |
+| 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | In progress |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Planned |
 | 5 · Observability | Use Langfuse traces and CloudWatch metrics to track routing decisions, latency, cost and failures. | Planned |
 | 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway after local validation and approval. | Planned |
@@ -23,9 +23,9 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, 
 ```bash
 uv python install 3.12
 uv sync --locked --all-groups
-uv run --no-sync ruff check app evals tests
-uv run --no-sync ruff format --check app evals tests
-uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov-report=term-missing
+uv run --no-sync ruff check app evals training tests
+uv run --no-sync ruff format --check app evals training tests
+uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov=training --cov-report=term-missing
 ```
 
 The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads. The pilot screens model pairs. Held-out routing quality and cost savings remain unmeasured.
@@ -193,6 +193,35 @@ uv run --no-sync python -m evals.bedrock_pilot report
 
 Only `verify` in this block queries AWS. It reads [CloudWatch Invocations](https://docs.aws.amazon.com/bedrock/latest/userguide/monitoring-runtime-metrics.html) for each model during the local run window. Metrics can lag, include unrelated traffic and omit throttled requests. A null value means no datapoints were returned. The live command writes `results/pilot-v2.json` after all 150 terminal rows exist. The offline `report` command can regenerate it from the same ledger. Review the common count, format failures, truncation, cost, latency, pair disagreements and selected pair or stop reason before bulk collection. Keep the database and raw responses local.
 
+### Collect training and validation responses
+
+From the repository root, use the full `benchmark-500-v2` manifest and the committed `results/pilot-v2.json`. The study checks both splits and the pilot's reference prices before dispatch. Only Qwen3 235B and GPT-OSS 120B participate. The 250 training questions require 500 planned calls and the 80 validation questions require 160. The held-out split stays sealed.
+
+The first two commands are offline. Preflight checks AWS access, account status, regional pricing and quotas without inference.
+
+```bash
+uv run --no-sync python -m evals.bedrock_study estimate
+uv run --no-sync python -m evals.bedrock_study status
+uv run --no-sync python -m evals.bedrock_study preflight
+```
+
+**The live command starts billable inference.** Choose one USD budget for both splits. The estimate reserves 4,096 input and 2,048 output tokens per attempt. At the pinned rates the reservation is $1.5003648 for 660 attempts or $4.5010944 if all requests take three attempts. The runner charges reported usage against the local limit and holds reservations for unknown costs. This cannot guarantee an AWS billing cap.
+
+```bash
+read -r -p "Combined study budget in USD: " STUDY_BUDGET
+uv run --no-sync python -m evals.bedrock_study run --live --budget-usd "$STUDY_BUDGET"
+```
+
+Use one collector. Monitor with `status` from a second terminal. Restart a stopped run with the same command, budget, source files and configuration. The runner skips terminal responses, including recorded failures. If a pending request remains after a crash, reconcile it before restarting to avoid paying twice. An exhausted budget stops collection. The existing run locks its original limit.
+
+```bash
+uv run --no-sync python -m evals.bedrock_study status
+uv run --no-sync python -m evals.bedrock_study report
+uv run --no-sync python -m evals.bedrock_study verify
+```
+
+The local report checks the 660 terminal rows and prints per-split coverage, errors and priced pairs. A complete run may contain failures. Only `verify` queries CloudWatch in this block. Keep the raw responses in the ignored `data/runs/study-oregon-v2.sqlite3` database. Collection ends before training or threshold selection.
+
 ### Keep evaluation separate from training
 
 Use seed 42, pinned dataset revisions and disjoint question IDs and normalized question stems. Draw development questions from MMLU validation and GSM8K train. Reserve the official test pools for the frozen policy.
@@ -208,6 +237,31 @@ Use seed 42, pinned dataset revisions and disjoint question IDs and normalized q
 Train logistic regression on TF-IDF, character count and word count to predict whether the small model will be correct. Route to small when its probability reaches the threshold. On validation, choose the lowest estimated cost that retains at least 95% of strong-model accuracy. Report any missed target.
 
 Compare small-only, strong-only, random routing matched to the learned small-model usage rate, a word-count rule, the learned router and an offline oracle. Replay all policies on common eligible questions. Count malformed or truncated completions as incorrect. Track provider failures, structured refusals and policy blocks separately with unknown correctness.
+
+### Train and freeze the router offline
+
+Run this from the repository root with the completed study database and the matching v2 manifest. The command checks the study, fits on Qwen's 250 training outcomes, tunes on 80 validation questions and verifies the reloaded model against the original predictions. It makes no API calls.
+
+```bash
+uv run --no-sync python -m training.freeze
+```
+
+The local model lives in `artifacts/study-oregon-v2/router.joblib`. The [policy metadata](results/validation/policy.json) records the model checksum, selected parameters and experiment settings. The [validation report](results/validation/report.json) records the policy digest, sweeps and random-routing spread. An identical rerun preserves saved files. The command refuses to overwrite conflicting results.
+
+**Validation results** — Both tuned strategies answered 72 of 80 questions correctly. The learned router sent 46 questions to Qwen at a 0.75 probability threshold. The word-count rule sent 51 at a cutoff of 94 words, including prompt instructions, and had slightly lower estimated cost. These questions were used to select the cutoffs. The 120 held-out questions remain unevaluated.
+
+| Strategy | Accuracy | Retention | Estimated cost reduction | Mean provider latency |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 235B | 81.25% | 86.67% | 71.27% | 626 ms |
+| GPT-OSS 120B | 93.75% | 100.00% | 0.00% | 1,494 ms |
+| Random, 100 seeds | 86.53% | 92.29% | 40.98% | 1,000 ms |
+| Word count | 90.00% | 96.00% | 40.73% | 968 ms |
+| Logistic regression | 90.00% | 96.00% | 39.95% | 1,013 ms |
+| Offline oracle | 95.00% | 101.33% | 59.38% | 775 ms |
+
+The [comparison CSV](results/validation/comparison.csv) uses fractions and USD. Random routing sends exactly 46 questions to Qwen in each trial. The oracle can exceed 100% retention because it sees both answers and their scores. Latencies come from replaying recorded provider timings and exclude gateway overhead.
+
+![Validation cost reduction and accuracy retention by routing cutoff](results/validation/curve.png)
 
 ### Report outcomes
 

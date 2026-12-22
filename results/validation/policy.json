@@ -1,0 +1,98 @@
+{
+  "classes": [
+    0,
+    1
+  ],
+  "classifier": {
+    "C": "deprecated",
+    "alpha": 1.0,
+    "class_weight": null,
+    "dual": "deprecated",
+    "fit_intercept": true,
+    "intercept_scaling": "deprecated",
+    "l1_ratio": 0.0,
+    "max_iter": 1000,
+    "random_state": 42,
+    "solver": "liblinear",
+    "tol": 0.0001,
+    "verbose": 0,
+    "warm_start": false
+  },
+  "dataset_revisions": {
+    "gsm8k": "740312add88f781978c0658806c59bc2815b9866",
+    "mmlu": "c30699e8356da336a370243923dbaf21066bb9fe"
+  },
+  "dependencies": {
+    "joblib": "1.6.0",
+    "numpy": "2.5.5",
+    "scikit-learn": "1.10.0",
+    "scipy": "1.18.1"
+  },
+  "experiment": {
+    "endpoint_ids": {
+      "bedrock": "bedrock-runtime.us-west-2.amazonaws.com"
+    },
+    "extractor_version": "v1",
+    "input_reservation_tokens": 4096,
+    "manifest_digest": "5457161efd51de910bc624d455c6829e309eac49880c02e93ace92e8385a0e3b",
+    "max_tokens": {
+      "gsm8k": 2048,
+      "mmlu": 2048
+    },
+    "models": [
+      {
+        "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+        "provider": "bedrock"
+      },
+      {
+        "model_id": "openai.gpt-oss-120b-1:0",
+        "provider": "bedrock"
+      }
+    ],
+    "pilot_report_digest": "59c2389e03972e66cbb4e35159635e9873ef1583993d6c0c549dc2098ec42643",
+    "price_snapshot_id": "74778b9334ca3d4ed9eb66a9b8b5141ee47e2150d2a6ff74ded7a8db00b5a9ea",
+    "region": "us-west-2",
+    "run_id": "study-oregon-v2",
+    "schema_version": "v1",
+    "seed": 42,
+    "service_tier": "standard",
+    "software_revision": "88af59da23f971cf46a9824f47111abfb8831a3b04d0cf5f21e234c6fb3f9e69",
+    "source_revisions": {
+      "gsm8k": "740312add88f781978c0658806c59bc2815b9866",
+      "mmlu": "c30699e8356da336a370243923dbaf21066bb9fe"
+    },
+    "synthetic": false,
+    "temperature": 0.0,
+    "template_version": "v2"
+  },
+  "features": [
+    "word_unigram_tfidf_l2",
+    "standardized_characters",
+    "standardized_words"
+  ],
+  "model_sha256": "2142237592dca1833ec0c7e7cb26ef86d305c332410ef22351e475538a3d5047",
+  "models": [
+    {
+      "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+      "provider": "bedrock"
+    },
+    {
+      "model_id": "openai.gpt-oss-120b-1:0",
+      "provider": "bedrock"
+    }
+  ],
+  "policy_version": 1,
+  "run_id": "study-oregon-v2",
+  "seed": 42,
+  "small": {
+    "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+    "provider": "bedrock"
+  },
+  "template_version": "v2",
+  "threshold": 0.75,
+  "training_count": 250,
+  "training_ids_digest": "df937a4645eb867e31c608c0627f390042ec3e751e9cd6a3528a22c1e7b58f6b",
+  "validation_count": 80,
+  "validation_ids_digest": "c86874db88359e239367c7077af2c5343b4993014f7345fff737f0a2bdee5c27",
+  "word_limit": 94
+}

@@ -1,12 +1,24 @@
 import logging
 import random
+from collections.abc import Callable
 from decimal import Decimal
-from time import perf_counter
+from time import perf_counter, time
 
+from app.cache.keys import cache_key
+from app.cache.memory import MemoryCache
 from app.config import Settings
 from app.routing.artifacts import PolicyConfig, load_policy
 from app.routing.policies import choose_small, rule_small
-from app.schemas import ChatRequest, ChatResponse, Decision, Generation, ModelRef
+from app.schemas import (
+    CacheStatus,
+    ChatRequest,
+    ChatResponse,
+    Decision,
+    Generation,
+    ModelRef,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class RoutingUnavailable(Exception):
@@ -14,8 +26,10 @@ class RoutingUnavailable(Exception):
 
 
 class Gateway:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings, *, clock: Callable[[], float] = time):
         self.settings = settings
+        self.clock = clock
+        self.cache = MemoryCache(clock=clock) if settings.cache_enabled else None
         pair = None
         if settings.small_model and settings.strong_model:
             pair = (settings.small_model, settings.strong_model)
@@ -29,9 +43,7 @@ class Gateway:
                 expected_pair=pair,
             )
         except (OSError, ImportError, ValueError, KeyError, TypeError) as exc:
-            logging.getLogger(__name__).warning(
-                "Automatic routing unavailable (%s)", type(exc).__name__
-            )
+            logger.warning("Automatic routing unavailable (%s)", type(exc).__name__)
 
         if self.policy:
             pair = (self.policy.small, self.policy.strong)
@@ -95,9 +107,10 @@ class Gateway:
             routing_ms=(perf_counter() - start) * 1000,
         )
 
-    async def dispatch(self, request: ChatRequest, request_id: str) -> ChatResponse:
-        decision = self.decide(request)
-        answer = Generation(
+    async def _generate(
+        self, request: ChatRequest, decision: Decision, request_id: str
+    ) -> Generation:
+        return Generation(
             request_id=request_id,
             model=decision.selected_model,
             text=f"Synthetic fixture response from the {decision.selected_role} model.",
@@ -105,6 +118,43 @@ class Gateway:
             latency_ms=0,
             estimated_cost_usd=Decimal(0),
         )
+
+    async def dispatch(self, request: ChatRequest, request_id: str) -> ChatResponse:
+        decision = self.decide(request)
+        status: CacheStatus = "bypass"
+        if self.cache is not None:
+            try:
+                key = cache_key(
+                    request,
+                    decision,
+                    self.settings,
+                    endpoint_id="fixture-v1",
+                    prompt_version=self.policy.version if self.policy else "v2",
+                    word_limit=self.word_limit,
+                )
+                cached = self.cache.get(key)
+                if cached is not None:
+                    return ChatResponse.from_generation(
+                        decision, cached, request_id=request_id, cache_status="hit"
+                    )
+                status = "miss"
+            except Exception as exc:  # noqa: BLE001 - cache failures must allow generation
+                logger.warning("Cache lookup bypassed (%s)", type(exc).__name__)
+
+        answer = await self._generate(request, decision, request_id)
+        if (
+            self.cache is not None
+            and status == "miss"
+            and answer.finish_reason == "stop"
+            and answer.model == decision.selected_model
+        ):
+            try:
+                self.cache.put(
+                    key, answer, expires_at=self.clock() + self.settings.cache_ttl_s
+                )
+            except Exception as exc:  # noqa: BLE001 - preserve the successful answer
+                logger.warning("Cache write bypassed (%s)", type(exc).__name__)
+                status = "bypass"
         return ChatResponse.from_generation(
-            decision, answer, request_id=request_id, cache_status="bypass"
+            decision, answer, request_id=request_id, cache_status=status
         )

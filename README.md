@@ -108,7 +108,8 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 | `ROUTEWISE_PRICING_FILE` | Optional in fixture mode. Live pricing requires a verified snapshot. Never use the synthetic file for live estimates. |
 | `ROUTEWISE_ROUTER_PATH`, `ROUTEWISE_POLICY_DIR` | Default to `artifacts/study-oregon-v2/router.joblib` and `results/validation`. The frozen policy sets the automatic threshold at `0.75`. The legacy `ROUTEWISE_ROUTING_THRESHOLD` setting does not override it. |
 | `ROUTEWISE_RANDOM_SMALL_RATE` | Probability of selecting the lower-cost model for a random request. Defaults to `0.5`. |
-| `ROUTEWISE_FALLBACK_ENABLED`, `ROUTEWISE_CACHE_TTL_S` | Fallback defaults to off. The configured cache lifetime is 900 seconds. Both mechanisms are planned for serving only. |
+| `ROUTEWISE_CACHE_ENABLED`, `ROUTEWISE_CACHE_TTL_S` | Local caching defaults to on with a fixed lifetime of 900 seconds. Set `ROUTEWISE_CACHE_ENABLED=false` to bypass it. |
+| `ROUTEWISE_FALLBACK_ENABLED` | Fallback defaults to off. Provider recovery is planned. |
 
 ### Try routing locally
 
@@ -116,6 +117,7 @@ Run these commands in one Bash session. They generate a temporary token, start t
 
 ```bash
 export ROUTEWISE_MODE=fixture
+export ROUTEWISE_CACHE_ENABLED=true
 export ROUTEWISE_GATEWAY_TOKEN="$(uv run --no-sync python -c 'import secrets; print(secrets.token_urlsafe(32))')"
 uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 &
 gateway_pid=$!
@@ -125,18 +127,26 @@ curl --retry 5 --retry-connrefused -i http://127.0.0.1:8000/health
 curl -i -H @- http://127.0.0.1:8000/health <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
 curl -sS -H @- http://127.0.0.1:8000/models <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
 
-# Use routewise-rule if you don't have the local router artifact.
-curl -sS -H @- -H 'Content-Type: application/json' \
-  -d '{"model":"routewise-auto","messages":[{"role":"user","content":"What is 2 + 2?"}]}' \
-  http://127.0.0.1:8000/v1/chat/completions <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
+# Expect a miss followed by a hit, each with a different request ID.
+# Use routewise-auto to try the learned router if the local artifact is available.
+for attempt in 1 2; do
+  curl -sS -H @- -H 'Content-Type: application/json' \
+    -d '{"model":"routewise-rule","messages":[{"role":"user","content":"What is 2 + 2?"}]}' \
+    http://127.0.0.1:8000/v1/chat/completions <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN" |
+    uv run --no-sync python -c 'import json,sys; r=json.load(sys.stdin)["routing"]; print(r["cache_status"],r["request_id"])'
+done
 
 kill "$gateway_pid"
-unset ROUTEWISE_GATEWAY_TOKEN
+unset ROUTEWISE_GATEWAY_TOKEN ROUTEWISE_CACHE_ENABLED
 ```
 
 The gateway checks the [bearer header](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1) before parsing a request and returns a fresh `X-Request-ID`. Use HTTPS outside loopback. A missing or invalid server token returns `503`. With a valid configuration, missing, incorrect or duplicate credentials return `401`.
 
-Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. Caching is bypassed. Live provider dispatch is pending, so `local` and `aws` modes expose no enabled models yet.
+Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. Live provider dispatch is pending, so `local` and `aws` modes expose no enabled models yet.
+
+The gateway selects a model before checking the cache. A hit requires the same ordered messages, including whitespace, generation settings, selected model and routing configuration. Only complete primary answers are eligible. A hit skips generation, marks token usage as historical and reports zero incremental inference cost. A cache failure returns `routing.cache_status="bypass"` and lets the request continue.
+
+Each gateway process keeps up to 1,024 entries in memory and evicts the least recently used entry when full. Reads never extend the expiry time. Restarting the process clears its cache.
 
 | Chat alias | How the gateway selects a model |
 | --- | --- |
@@ -171,7 +181,7 @@ flowchart TD
     H --> O
 ```
 
-The benchmark bypasses caching and fallback so every label belongs to the requested model. The gateway will use the frozen router, an in-memory cache locally and DynamoDB on AWS. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and CloudWatch metrics will use correlation IDs with prompt logging off by default.
+The benchmark bypasses caching and fallback so every label belongs to the requested model. The local gateway uses the frozen router and an in-memory cache. The planned AWS deployment will use DynamoDB. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and CloudWatch metrics will use correlation IDs with prompt logging off by default.
 
 Terraform deployment and teardown will follow local validation and explicit approval. No provisioning is part of local setup.
 

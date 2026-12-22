@@ -271,9 +271,29 @@ async def test_fixture_routes_without_artifact(gateway, strategy, words, rate, r
     assert route["served_provider"] == "fixture" and route["synthetic"]
     assert route["confidence"] is route["threshold"] is None
     assert route["routing_ms"] >= 0
-    assert route["cache_status"] == "bypass" and not route["fallback_used"]
+    assert route["cache_status"] == "miss" and not route["fallback_used"]
     assert route["estimated_cost_usd"] == "0"
     assert "synthetic" in data["choices"][0]["message"]["content"].lower()
+
+
+@pytest.mark.asyncio
+async def test_authenticated_cache_hit(gateway, frozen_router):
+    _, options = frozen_router
+    async with gateway(**options) as client:
+        first = await client.post(CHAT, headers=AUTH, json=BODY)
+        assert_api_error(await client.post(CHAT, json=BODY), 401, "unauthorized")
+        second = await client.post(
+            CHAT, headers=AUTH, json={**BODY, "temperature": 0.0}
+        )
+    assert first.status_code == second.status_code == 200
+    a, b = first.json(), second.json()
+    assert a["routing"]["cache_status"] == "miss"
+    assert b["routing"]["cache_status"] == "hit"
+    assert a["id"] != b["id"]
+    assert b["routing"]["request_id"] == second.headers["X-Request-ID"]
+    assert b["routing"]["usage_historical"]
+    assert a["choices"] == b["choices"]
+    assert b["routing"]["estimated_cost_usd"] == "0"
 
 
 @pytest.fixture

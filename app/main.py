@@ -7,7 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.config import Settings, load_settings
-from app.schemas import ChatRequest, ErrorResponse
+from app.routing.gateway import Gateway, RoutingUnavailable
+from app.schemas import ChatRequest, ChatResponse, ErrorResponse
 
 
 def _error(request: Request, status: int) -> JSONResponse:
@@ -35,6 +36,7 @@ def _authorized(request: Request, token: str) -> bool:
 
 def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(title="RouteWise")
+    gateway = Gateway(settings)
     token = settings.gateway_token.get_secret_value() if settings.gateway_token else ""
     configured = re.fullmatch(r"[A-Za-z0-9._~+/-]{32,}=*", token) is not None
 
@@ -59,17 +61,28 @@ def create_app(settings: Settings) -> FastAPI:
         return _error(request, 400)
 
     @app.get("/health")
-    async def health():
-        return {"status": "ok", "mode": settings.mode, "router_available": False}
+    async def health(request: Request):
+        if not gateway.aliases:
+            return _error(request, 503)
+        return {
+            "status": "ok",
+            "mode": settings.mode,
+            "router_available": "routewise-auto" in gateway.aliases,
+        }
 
     @app.get("/models")
     async def models():
-        return {"object": "list", "data": []}
+        return {
+            "object": "list",
+            "data": [{"id": name, "object": "model"} for name in gateway.aliases],
+        }
 
-    @app.post("/v1/chat/completions")
+    @app.post("/v1/chat/completions", response_model=ChatResponse)
     async def chat(request: Request, body: ChatRequest):
-        # No model is enabled until the router and provider are connected.
-        return _error(request, 503)
+        try:
+            return await gateway.dispatch(body, request.state.request_id)
+        except RoutingUnavailable:
+            return _error(request, 503)
 
     return app
 

@@ -7,6 +7,7 @@ from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from app.routing.artifacts import POLICY_DIGEST, load_policy
 from evals import bedrock_pilot as pilot
 from evals import bedrock_study as study
 from evals import manifest
@@ -14,17 +15,11 @@ from evals.preflight import INPUT_ALLOWANCE, preflight, prices, projection
 from evals.prompts import build_request
 from evals.replay import replay, scored_accuracy
 from evals.store import read_matrix
-from training.freeze import (
-    load_policy,
-    summarize_strategies,
-    write_comparison,
-    write_json,
-)
+from training.freeze import summarize_strategies, write_comparison, write_json
 
 RUN_ID = "heldout-oregon-v2"
 COUNT = 120
 POLICY_DIR = Path("results/validation")
-POLICY_DIGEST = "2df182afa69fbb9882fad6cd3263663ffe35f8136a544d576c324870d4dcae4f"
 MODEL = Path("artifacts") / study.RUN_ID / "router.joblib"
 OUTPUT = Path("results/heldout")
 

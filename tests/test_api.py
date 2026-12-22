@@ -1,4 +1,7 @@
+import json
 import os
+from hashlib import sha256
+from importlib.metadata import version
 
 import httpx
 import pytest
@@ -125,8 +128,8 @@ def gateway(monkeypatch, tmp_path):
             monkeypatch.delenv(name)
     from app.main import create_app
 
-    def client(token=TOKEN, mode="fixture", host="127.0.0.1", scheme="http"):
-        settings = Settings(mode=mode, gateway_token=token)
+    def client(token=TOKEN, mode="fixture", host="127.0.0.1", scheme="http", **options):
+        settings = Settings(mode=mode, gateway_token=token, **options)
         transport = httpx.ASGITransport(app=create_app(settings), client=(host, 1234))
         return httpx.AsyncClient(transport=transport, base_url=f"{scheme}://localhost")
 
@@ -176,7 +179,13 @@ async def test_authorized_requests_get_fresh_ids_and_no_secrets(gateway):
     assert health.status_code == models.status_code == 200
     assert health.json()["mode"] == "fixture"
     assert health.json()["router_available"] is False
-    assert models.json() == {"object": "list", "data": []}
+    assert models.json()["object"] == "list"
+    assert {item["id"] for item in models.json()["data"]} == {
+        "routewise-small",
+        "routewise-strong",
+        "routewise-rule",
+        "routewise-random",
+    }
     assert TOKEN not in health.text + models.text
     ids = {r.headers["X-Request-ID"] for r in (health, models, rejected)}
     assert len(ids) == 3 and "caller-id" not in ids
@@ -227,3 +236,187 @@ async def test_authenticated_chat_without_router_is_unavailable(gateway):
     async with gateway() as client:
         response = await client.post(CHAT, headers=AUTH, json=BODY)
     assert_api_error(response, 503, "unavailable")
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "strategy,words,rate,role",
+    [
+        ("small", 120, 0, "small"),
+        ("strong", 1, 1, "strong"),
+        ("rule", 94, 0, "small"),
+        ("rule", 95, 1, "strong"),
+        ("random", 1, 0, "strong"),
+        ("random", 1, 1, "small"),
+    ],
+)
+async def test_fixture_routes_without_artifact(gateway, strategy, words, rate, role):
+    body = {
+        "model": f"routewise-{strategy}",
+        "messages": [
+            {"role": "system", "content": "ignored " * 100},
+            {"role": "user", "content": "word " * words},
+        ],
+    }
+    async with gateway(random_small_rate=rate) as client:
+        response = await client.post(CHAT, headers=AUTH, json=body)
+    assert response.status_code == 200
+    data = response.json()
+    route = data["routing"]
+    assert route["request_id"] == response.headers["X-Request-ID"]
+    assert route["strategy"] == strategy
+    assert route["selected_role"] == role
+    assert route["selected_model"] == {"provider": "fixture", "model_id": role}
+    assert data["model"] == route["served_model"] == role
+    assert route["served_provider"] == "fixture" and route["synthetic"]
+    assert route["confidence"] is route["threshold"] is None
+    assert route["routing_ms"] >= 0
+    assert route["cache_status"] == "bypass" and not route["fallback_used"]
+    assert route["estimated_cost_usd"] == "0"
+    assert "synthetic" in data["choices"][0]["message"]["content"].lower()
+
+
+@pytest.fixture
+def frozen_router(tmp_path, training_rows):
+    from training.train import fit, save_router
+
+    pair = tuple(
+        schemas.ModelRef(provider="fixture", model_id=i) for i in ("small", "large")
+    )
+    pipeline = fit(training_rows)
+    path = tmp_path / "router.joblib"
+    save_router(path, pipeline, pair=pair)
+    metadata = {
+        **pipeline.training_metadata_,
+        "policy_version": 1,
+        "classes": [0, 1],
+        "models": [m.model_dump() for m in pair],
+        "threshold": 0.75,
+        "word_limit": 3,
+        "dependencies": {
+            name: version(name) for name in ("joblib", "numpy", "scikit-learn", "scipy")
+        },
+        "model_sha256": sha256(path.read_bytes()).hexdigest(),
+    }
+    policy = tmp_path / "policy.json"
+    policy.write_text(json.dumps(metadata))
+    return pipeline, {
+        "router_path": path,
+        "policy_dir": tmp_path,
+        "policy_digest": sha256(policy.read_bytes()).hexdigest(),
+    }
+
+
+@pytest.mark.asyncio
+async def test_auto_uses_frozen_classifier_and_exact_last_text(gateway, frozen_router):
+    pipeline, options = frozen_router
+    text = "  What is 1 plus 2?\n"
+    expected = float(pipeline.predict_proba([text])[0, 1])
+    body = {
+        **BODY,
+        "messages": [
+            {"role": "user", "content": "unrelated " * 80},
+            {"role": "assistant", "content": "previous answer"},
+            {"role": "user", "content": text},
+        ],
+    }
+    async with gateway(**options, routing_threshold=0.5) as client:
+        # Loading is a startup operation. Repeated requests use the verified copy.
+        options["router_path"].unlink()
+        assert (await client.get("/health", headers=AUTH)).json()["router_available"]
+        aliases = (await client.get("/models", headers=AUTH)).json()["data"]
+        assert len(aliases) == 5 and "routewise-auto" in {
+            item["id"] for item in aliases
+        }
+        response = await client.post(CHAT, headers=AUTH, json=body)
+        rule = await client.post(
+            CHAT, headers=AUTH, json={**body, "model": "routewise-rule"}
+        )
+    assert response.status_code == 200
+    route = response.json()["routing"]
+    assert route["strategy"] == "intelligent"
+    assert route["threshold"] == 0.75
+    assert route["confidence"] == pytest.approx(expected)
+    assert route["selected_role"] == ("small" if expected >= 0.75 else "strong")
+    assert route["router_version"] == options["policy_digest"]
+    assert rule.json()["model"] == "large"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "problem",
+    ["policy", "model", "pair", "dependencies", "threshold", "word_limit", "classes"],
+)
+async def test_incompatible_artifact_disables_only_auto(
+    gateway, frozen_router, monkeypatch, problem
+):
+    import joblib
+
+    _, options = frozen_router
+    policy = options["policy_dir"] / "policy.json"
+    if problem == "policy":
+        policy.write_text("{}")
+    elif problem == "model":
+        options["router_path"].write_bytes(b"changed")
+    elif problem == "pair":
+        options.update(
+            small_model={"provider": "fixture", "model_id": "different"},
+            strong_model={"provider": "fixture", "model_id": "large"},
+        )
+    else:
+        metadata = json.loads(policy.read_bytes())
+        if problem == "dependencies":
+            metadata["dependencies"]["scikit-learn"] = "0.1"
+        else:
+            metadata[problem] = {"threshold": 1.1, "word_limit": -1, "classes": [1, 0]}[
+                problem
+            ]
+        policy.write_text(json.dumps(metadata))
+        options["policy_digest"] = sha256(policy.read_bytes()).hexdigest()
+
+    def unexpected_load(*args, **kwargs):
+        pytest.fail("Unverified artifact was deserialized")
+
+    monkeypatch.setattr(joblib, "load", unexpected_load)
+    async with gateway(**options) as client:
+        assert not (await client.get("/health", headers=AUTH)).json()[
+            "router_available"
+        ]
+        aliases = (await client.get("/models", headers=AUTH)).json()["data"]
+        assert "routewise-auto" not in {item["id"] for item in aliases}
+        assert_api_error(
+            await client.post(CHAT, headers=AUTH, json=BODY), 503, "unavailable"
+        )
+        manual = await client.post(
+            CHAT, headers=AUTH, json={**BODY, "model": "routewise-small"}
+        )
+        assert manual.status_code == 200
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["local", "aws"])
+async def test_no_simulated_inference_outside_fixture_mode(gateway, mode):
+    async with gateway(mode=mode) as client:
+        assert_api_error(await client.get("/health", headers=AUTH), 503, "unavailable")
+        assert (await client.get("/models", headers=AUTH)).json()["data"] == []
+        response = await client.post(
+            CHAT, headers=AUTH, json={**BODY, "model": "routewise-small"}
+        )
+    assert_api_error(response, 503, "unavailable")
+
+
+@pytest.mark.asyncio
+async def test_invalid_prediction_never_selects_a_model(
+    gateway, frozen_router, monkeypatch
+):
+    import numpy as np
+    from sklearn.pipeline import Pipeline
+
+    _, options = frozen_router
+    async with gateway(**options) as client:
+        monkeypatch.setattr(
+            Pipeline, "predict_proba", lambda self, texts: np.array([[np.nan, np.nan]])
+        )
+        assert_api_error(
+            await client.post(CHAT, headers=AUTH, json=BODY), 503, "unavailable"
+        )

@@ -106,10 +106,11 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 | `ROUTEWISE_PILOT_MODELS` | JSON array of candidate model references. The serving pair is configured separately. |
 | `ROUTEWISE_SMALL_MODEL`, `ROUTEWISE_STRONG_MODEL` | Both unset until a pair is chosen. Set the two JSON model references together. |
 | `ROUTEWISE_PRICING_FILE` | Optional in fixture mode. Live pricing requires a verified snapshot. Never use the synthetic file for live estimates. |
-| `ROUTEWISE_ROUTING_THRESHOLD` | The configuration default is `0.5`. The frozen benchmark policy uses `0.75`, selected on validation. |
+| `ROUTEWISE_ROUTER_PATH`, `ROUTEWISE_POLICY_DIR` | Default to `artifacts/study-oregon-v2/router.joblib` and `results/validation`. The frozen policy sets the automatic threshold at `0.75`. The legacy `ROUTEWISE_ROUTING_THRESHOLD` setting does not override it. |
+| `ROUTEWISE_RANDOM_SMALL_RATE` | Probability of selecting the lower-cost model for a random request. Defaults to `0.5`. |
 | `ROUTEWISE_FALLBACK_ENABLED`, `ROUTEWISE_CACHE_TTL_S` | Fallback defaults to off. The configured cache lifetime is 900 seconds. Both mechanisms are planned for serving only. |
 
-### Check gateway authentication locally
+### Try routing locally
 
 Run these commands in one Bash session. They generate a temporary token, start the local API and check access without making any provider calls.
 
@@ -122,6 +123,12 @@ gateway_pid=$!
 # Expect 401 without a token, then 200 with the token.
 curl --retry 5 --retry-connrefused -i http://127.0.0.1:8000/health
 curl -i -H @- http://127.0.0.1:8000/health <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
+curl -sS -H @- http://127.0.0.1:8000/models <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
+
+# Use routewise-rule if you don't have the local router artifact.
+curl -sS -H @- -H 'Content-Type: application/json' \
+  -d '{"model":"routewise-auto","messages":[{"role":"user","content":"What is 2 + 2?"}]}' \
+  http://127.0.0.1:8000/v1/chat/completions <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
 
 kill "$gateway_pid"
 unset ROUTEWISE_GATEWAY_TOKEN
@@ -129,7 +136,17 @@ unset ROUTEWISE_GATEWAY_TOKEN
 
 The gateway checks the [bearer header](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1) before parsing a request and returns a fresh `X-Request-ID`. Use HTTPS outside loopback. A missing or invalid server token returns `503`. With a valid configuration, missing, incorrect or duplicate credentials return `401`.
 
-Routing is still pending. Authenticated `GET /health` reports `router_available: false`, `GET /models` returns an empty list, and valid `POST /v1/chat/completions` requests return `503`. Invalid chat requests, including streaming, return `400`.
+Fixture mode runs the routing decision locally. Each answer is synthetic, has `routing.synthetic=true`, uses the `fixture` provider and incurs zero inference cost. The model ID identifies the simulated route. Caching is bypassed. Live provider dispatch is pending, so `local` and `aws` modes expose no enabled models yet.
+
+| Chat alias | How the gateway selects a model |
+| --- | --- |
+| `routewise-small` | Always choose the lower-cost model. |
+| `routewise-strong` | Always choose the stronger model. |
+| `routewise-random` | Draw once per request using the configured probability. |
+| `routewise-rule` | Choose the lower-cost model for at most 94 words with the current policy. |
+| `routewise-auto` | Run the trained classifier on the exact final user message. Choose the lower-cost model at a predicted probability of at least 0.75. |
+
+At startup the gateway checks the trusted policy digest, model checksum, package versions and configured model pair. With the verified study bundle the two model IDs correspond to Qwen3 235B and GPT-OSS 120B. The local Joblib file is excluded from Git. If it is missing or incompatible, `GET /health` returns `router_available: false`, `GET /models` lists the four baselines and `routewise-auto` returns `503`. Invalid chat requests, including streaming, return `400`.
 
 ## Planned architecture
 

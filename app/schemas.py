@@ -335,6 +335,7 @@ class RoutingInfo(Decision):
     request_id: str = Field(min_length=1)
     served_provider: ProviderName
     served_model: str = Field(min_length=1)
+    synthetic: bool = False
     fallback_used: bool
     cache_status: CacheStatus
     usage_historical: bool
@@ -415,6 +416,7 @@ class ChatResponse(BaseModel, extra="forbid", strict=True):
                 request_id=request_id,
                 served_provider=answer.model.provider,
                 served_model=answer.model.model_id,
+                synthetic=answer.model.provider == "fixture",
                 fallback_used=fallback_used,
                 cache_status=cache_status,
                 usage_historical=hit,

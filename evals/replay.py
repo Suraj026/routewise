@@ -3,10 +3,8 @@ from math import ceil
 from random import Random
 from statistics import fmean
 
-from sklearn.pipeline import Pipeline
-
+from app.routing.artifacts import PolicyConfig
 from app.routing.policies import choose_small, rule_small
-from app.schemas import ModelRef
 from evals.contracts import ResponseRow
 from evals.metrics import Metrics, outcome, summarize
 from evals.prompts import prompt_digest, render_prompt
@@ -53,17 +51,6 @@ def oracle_small(
         return small_ok
 
     return small_cost <= strong_cost
-
-
-@dataclass(frozen=True)
-class PolicyConfig:
-    small: ModelRef
-    strong: ModelRef
-    pipeline: Pipeline
-    threshold: float | None
-    word_limit: int
-    seed: int = 42
-    version: str = "v2"
 
 
 @dataclass(frozen=True)

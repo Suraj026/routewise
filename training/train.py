@@ -9,12 +9,13 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
+from app.routing.artifacts import Pair, load_router
 from app.schemas import ModelRef
 from evals.contracts import ResponseRow
 from evals.prompts import prompt_digest, render_prompt
 from training.features import build_features
 
-Pair = tuple[ModelRef, ModelRef]
+__all__ = ["fit", "load_router", "save_router"]
 
 
 def fit(
@@ -123,15 +124,3 @@ def save_router(path: Path, pipeline: Pipeline, *, pair: Pair) -> None:
         },
         path,
     )
-
-
-def load_router(path: Path, *, expected_pair: Pair) -> Pipeline:
-    bundle = joblib.load(path)
-
-    if bundle["version"] != 1 or bundle["sklearn_version"] != sklearn.__version__:
-        raise ValueError("Incompatible router version")
-
-    if bundle["pair"] != [model.model_dump() for model in expected_pair]:
-        raise ValueError("Router model pair mismatch")
-
-    return bundle["pipeline"]

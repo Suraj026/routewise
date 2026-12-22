@@ -9,14 +9,14 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-from app.schemas import ModelRef
+from app.routing.artifacts import PolicyConfig, load_policy
 from evals import bedrock_study as study
 from evals.contracts import Experiment, ResponseRow
-from evals.replay import PolicyConfig, prepare, replay
+from evals.replay import prepare, replay
 from evals.store import read_matrix
 from evals.tuning import tune
 from training.curve import plot_curve
-from training.train import fit, load_router, save_router
+from training.train import fit, save_router
 
 
 def digest(path: Path) -> str:
@@ -51,26 +51,6 @@ def write_comparison(path, strategies):
         writer.writeheader()
         for name in ("small", "strong", "random", "rule", "ml", "oracle"):
             writer.writerow({"strategy": name, **strategies[name]})
-
-
-def load_policy(model: Path, directory: Path, expected_digest: str) -> PolicyConfig:
-    """Use a trusted policy digest and local bundle. Verify before deserialization."""
-    path = directory / "policy.json"
-    if digest(path) != expected_digest:
-        raise ValueError("Policy digest mismatch")
-    meta = json.loads(path.read_bytes())
-    if digest(model) != meta["model_sha256"]:
-        raise ValueError("Model checksum mismatch")
-    pair = tuple(ModelRef.model_validate(m) for m in meta["models"])
-    pipeline = load_router(model, expected_pair=pair)
-    return PolicyConfig(
-        *pair,
-        pipeline,
-        meta["threshold"],
-        meta["word_limit"],
-        seed=meta["seed"],
-        version=meta["template_version"],
-    )
 
 
 def summarize_strategies(results):

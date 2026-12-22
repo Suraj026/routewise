@@ -5,6 +5,7 @@ from pydantic import Field, FiniteFloat, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .providers.pricing import PriceCatalog, load_prices, validate_price_coverage
+from .routing.artifacts import POLICY_DIGEST
 from .schemas import ModelRef
 
 
@@ -31,11 +32,15 @@ class Settings(BaseSettings):
         exclude=True,
         description="Bearer token for the HTTP gateway. Offline commands do not need it.",
     )
+    router_path: Path = Path("artifacts/study-oregon-v2/router.joblib")
+    policy_dir: Path = Path("results/validation")
+    policy_digest: str = Field(default=POLICY_DIGEST, pattern=r"^[0-9a-f]{64}$")
+    random_small_rate: float = Field(default=0.5, ge=0, le=1)
     routing_threshold: float = Field(
         default=0.5,
         ge=0.0,
         le=1.0,
-        description="The threshold for routing decisions, must be between 0.0 and 1.0.",
+        description="Legacy threshold. Frozen policies supply their own threshold.",
     )
     aws_region: str = Field(
         default="us-east-1",

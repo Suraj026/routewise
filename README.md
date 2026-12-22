@@ -1,6 +1,6 @@
 # RouteWise
 
-RouteWise is an LLM gateway project that asks when a lower-cost model can answer a question well enough to skip a more expensive model. The offline benchmark compares six routing strategies on the same questions. Live API latency and reliability tests are planned separately.
+RouteWise is an LLM gateway project that asks when a lower-cost model can answer a question well enough to skip a more expensive model. The offline benchmark compares six routing strategies on the same questions. A [live Bedrock benchmark](#live-gateway-results) measures end-to-end latency, request success and caching through the local gateway.
 
 **Research target** — Retain at least 95% of the stronger model's accuracy while reducing estimated inference cost by 20–40% relative to always using that model.
 
@@ -14,8 +14,8 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Complete |
-| 5 · Observability | Track routing decisions, latency, cost and failures with structured logs, Langfuse traces and CloudWatch metrics. | In progress |
-| 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway after local validation and approval. | Planned |
+| 5 · Observability | Track routing decisions, latency, cost and failures with structured logs, Langfuse traces and live probes. | Complete |
+| 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway and CloudWatch dashboard after local validation and approval. | Planned |
 | 7 · Reporting and cleanup | Publish reproducible benchmark results and confirm that all temporary AWS resources have been removed. | Planned |
 
 ## Run locally
@@ -215,6 +215,19 @@ Each run creates a new directory under `data/probes/` with a running `ledger.jso
 Mean and nearest-rank P95 client times use only pairs where both strategies succeeded. Treat P95 as descriptive with only 20 pairs. The report also gives mean routing time, request success, fallback recovery and cache hits. Ten hits across 20 eligible lookups means a 50% hit rate even when all repeats hit. Unknown attempts are counted separately. Trace IDs are correlation keys and require separate verification in Langfuse. Fixture results check behavior only. The client cannot identify Lambda cold starts.
 
 **Live requests can spend credits.** Only use an authorized gateway and an approved spending limit. A live run requires both `--live` and `--budget-usd` on the client. The server must already have live inference enabled. The runner reserves all 60 requests at the higher reference cost of the two possible routes, including one distinct backup when configured. Each attempt allows 4,096 input and 256 output tokens for estimation. This is an estimate, and actual charges may differ. Missing prices or insufficient budget stop the run before chat. There are no automatic client retries.
+
+### Live gateway results
+
+On December 22, 2026, the local FastAPI gateway sent requests to Bedrock in Oregon. The seed-42 run recorded **58 successful requests out of 60**. Langfuse verified all 60 traces, including the two failures.
+
+| Strategy | Uncached successes | Mean latency | P95 latency | Mean routing time | Estimated cost for 18 pairs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Strong-only | 18/20 | 2,123 ms | 5,328 ms | 0.003 ms | $0.00195165 |
+| Intelligent | 20/20 | 2,085 ms | 4,848 ms | 2.458 ms | $0.00200461 |
+
+Timing and cost comparisons use the 18 prompts where both strategies succeeded. Intelligent routing was faster on 10 of 18 prompts, with 1.78% lower mean latency and 2.71% higher estimated cost on this sample. At this size, nearest-rank P95 is the slowest observation in each group. These prompts were separate from the held-out accuracy benchmark.
+
+Intelligent routing selected Qwen on 5 of 20 prompts and GPT-OSS on 15. Strong-only requests for prompt IDs 11 and 13 returned HTTP 502 with `invalid_response`. Their costs are unknown, so the $0.00514271 estimate across all priced requests is incomplete. Fallback was disabled. The cache recorded 10 initial misses and 10 repeat hits, each of which avoided a model call.
 
 ### Run the Oregon benchmark with Langfuse
 
@@ -497,4 +510,4 @@ The completed run writes `results/heldout/report.json` and, when priced pairs ar
 | Estimated cost reduction | 1 − router cost / strong-model cost |
 | Cost per correct answer | Total estimated cost / correct answers |
 
-Report coverage, missing usage, retries and undefined denominators. Reference prices estimate inference cost independently of credits and out-of-pocket charges. Separate total collection cost from the simulated cost of serving one answer per question. The final report will include per-dataset results, a cost–quality curve, routing distribution and mean/P95 latency. Separate live probes will measure end-to-end latency, cache hits and recovery from provider failures.
+Report coverage, missing usage, retries and undefined denominators. Reference prices estimate inference cost independently of credits and out-of-pocket charges. Separate total collection cost from the simulated cost of serving one answer per question. The final report will include per-dataset results, a cost–quality curve, routing distribution and mean/P95 latency. Report [live gateway results](#live-gateway-results) separately from fallback tests with simulated failures.

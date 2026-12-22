@@ -40,6 +40,25 @@ CACHE_ERRORS = (
 )
 
 
+PROBE_USAGE = Usage(input_tokens=4096, output_tokens=256)
+
+
+def probe_reservation(
+    primaries, backup: ModelRef | None, cost: Callable
+) -> Decimal | None:
+    """Keep the offline estimate and the authenticated gateway quote identical."""
+    reservation = Decimal(0)
+    for primary in primaries:
+        models = [primary]
+        if backup and backup != primary:
+            models.append(backup)
+        costs = [cost(model, PROBE_USAGE) for model in models]
+        if any(value is None or value <= 0 for value in costs):
+            return None
+        reservation = max(reservation, sum(costs))
+    return reservation
+
+
 class RoutingUnavailable(Exception):
     """The requested strategy has no usable model or policy."""
 
@@ -128,21 +147,14 @@ class Gateway:
 
     def probe_profile(self) -> dict:
         """Reserve the more expensive possible route, including one distinct backup."""
-        usage = Usage(input_tokens=4096, output_tokens=256)
         backup = (
             self.settings.fallback_model if self.settings.fallback_enabled else None
         )
-        reservation = Decimal(0)
-        if self.live is not None:
-            for primary in self.models.values():
-                models = [primary]
-                if backup and backup != primary:
-                    models.append(backup)
-                costs = [self.live.cost(model, usage) for model in models]
-                if any(cost is None or cost <= 0 for cost in costs):
-                    reservation = None
-                    break
-                reservation = max(reservation, sum(costs))
+        reservation = (
+            probe_reservation(self.models.values(), backup, self.live.cost)
+            if self.live is not None
+            else Decimal(0)
+        )
         profile = {
             "mode": self.settings.mode,
             "models": {k: m.model_dump() for k, m in self.models.items()},
@@ -150,8 +162,8 @@ class Gateway:
             "policy": self.settings.policy_digest if self.policy else None,
             "cache_enabled": self.cache is not None,
             "tracing_enabled": self.settings.langfuse_enabled,
-            "input_allowance": usage.input_tokens,
-            "max_tokens": usage.output_tokens,
+            "input_allowance": PROBE_USAGE.input_tokens,
+            "max_tokens": PROBE_USAGE.output_tokens,
             "reservation_usd": str(reservation) if reservation is not None else None,
         }
         fingerprint = sha256(json.dumps(profile, sort_keys=True).encode()).hexdigest()

@@ -208,6 +208,45 @@ Mean and nearest-rank P95 client times use only pairs where both strategies succ
 
 **Live requests can spend credits.** Only use an authorized gateway and an approved spending limit. A live run requires both `--live` and `--budget-usd` on the client. The server must already have live inference enabled. The runner reserves all 60 requests at the higher reference cost of the two possible routes, including one distinct backup when configured. Each attempt allows 4,096 input and 256 output tokens for estimation. This is an estimate, and actual charges may differ. Missing prices or insufficient budget stop the run before chat. There are no automatic client retries.
 
+### Run the Oregon benchmark with Langfuse
+
+Use the frozen router and the existing AWS credentials from the study. The launcher selects the verified Bedrock pair and regional pricing snapshot, creates a temporary token, starts Uvicorn on a free loopback port and closes it after the run. There is no need to start a separate server, change the gateway token or edit `.env`.
+
+First check the estimated reservation offline. With the frozen prices and fallback disabled, the 60-request reservation is $0.067584. The amount changes if you configure a backup. This launcher supports backups priced in the Oregon Bedrock snapshot.
+
+```bash
+uv run --no-sync python -m evals.live estimate
+```
+
+In Bash, enter the HTTPS origin for your [Langfuse region](https://langfuse.com/docs/api-and-data-platform/features/public-api), project ID and secret key. Use a project key with trace read and write access. The secret prompt hides your input. The `check` command reads Langfuse observations and verifies AWS plan status, remaining credits, model access, prices and quotas. It makes no model calls. Check credit eligibility separately.
+
+```bash
+read -rp "Langfuse HTTPS origin without /api (e.g. https://us.cloud.langfuse.com) > " ROUTEWISE_LANGFUSE_BASE_URL
+read -rp "Langfuse project ID > " ROUTEWISE_LANGFUSE_PROJECT_ID
+read -rsp "Langfuse secret key > " ROUTEWISE_LANGFUSE_SECRET_KEY
+echo
+export ROUTEWISE_LANGFUSE_BASE_URL ROUTEWISE_LANGFUSE_PROJECT_ID ROUTEWISE_LANGFUSE_SECRET_KEY
+export ROUTEWISE_LANGFUSE_ENABLED=true
+uv run --no-sync python -m evals.live check
+```
+
+**The following command spends credits and sends redacted telemetry to Langfuse.** Run it only after choosing a spending limit. It repeats the readiness checks and spaces requests according to the applied quotas. Waiting between requests is excluded from the client timings. The output directory must be new.
+
+```bash
+read -rp "Approved estimated budget in USD > " budget
+uv run --no-sync python -m evals.live run --live --budget-usd "$budget" --output data/probes/oregon-v1
+```
+
+After the run, verify the recorded requests against the [Langfuse observations API](https://langfuse.com/docs/api-and-data-platform/features/public-api). This reads span names, types and relationships without requesting prompt or answer fields. If traces are still arriving, repeat only `verify`. It refreshes `traces.json` without calling Bedrock or changing the original ledger and summary.
+
+```bash
+uv run --no-sync python -m evals.live verify --output data/probes/oregon-v1
+cat data/probes/oregon-v1/summary.json
+unset ROUTEWISE_LANGFUSE_SECRET_KEY ROUTEWISE_LANGFUSE_ENABLED
+```
+
+Check `complete` in `traces.json` separately from `success_rate` in `summary.json`. A fully traced outage is still a failed request. A missing trace alone does not establish a model failure.
+
 ### Live gateway configuration
 
 **Live chat requests can incur charges.** Keep `ROUTEWISE_LIVE_ENABLED=false` for offline use. The benchmark CLIs retain their separate live flags and budgets. The gateway's price estimates do not cap spending.

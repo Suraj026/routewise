@@ -84,7 +84,7 @@ def _payload(spans: list[dict]) -> dict:
     }
 
 
-def _client(settings: Settings) -> httpx.AsyncClient | None:
+def langfuse_client(settings: Settings) -> httpx.AsyncClient | None:
     if not (
         settings.langfuse_enabled
         and settings.langfuse_base_url
@@ -134,7 +134,7 @@ async def export_trace(
         return False
     try:
         async with asyncio.timeout_at(limit):
-            client = _client(settings)
+            client = langfuse_client(settings)
             if client is None:
                 return False
             async with client:
@@ -156,7 +156,7 @@ async def export_scores(
     """Attach a stable correctness score to each replay row, without new generations."""
     sent = 0
     try:
-        client = _client(settings)
+        client = langfuse_client(settings)
         if client is None:
             return 0
         async with client:

@@ -3,6 +3,7 @@ import asyncio
 import json
 import re
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from math import ceil
 from pathlib import Path
@@ -250,6 +251,7 @@ async def probe(
     budget_usd: Decimal | None = None,
     output: Path | None = None,
     transport: httpx.AsyncBaseTransport | None = None,
+    interval_s: float = 0,
 ) -> list[LiveProbe]:
     """Run once. Only explicit live mode plus a full reservation permits paid inference."""
     settings = settings or Settings()
@@ -313,6 +315,8 @@ async def probe(
         rows = []
         metadata = {
             "run_id": run_id,
+            "started_at": datetime.now(UTC).isoformat(),
+            "interval_s": interval_s,
             "seed": seed,
             "environment": mode,
             "profile": profile.model_dump(mode="json"),
@@ -322,12 +326,16 @@ async def probe(
         }
         with (output / "ledger.jsonl").open("x", encoding="utf-8") as ledger:
             print(json.dumps(metadata), file=ledger, flush=True)
+            ready = perf_counter()
             for i, case in enumerate(cases, 1):
+                if ready > perf_counter():
+                    await asyncio.sleep(ready - perf_counter())
                 print(
                     json.dumps({"dispatch": i, "reserved_usd": str(reserve * i)}),
                     file=ledger,
                     flush=True,
                 )
+                ready = perf_counter() + interval_s
                 row = await _measure(client, case, profile, mode)
                 rows.append(row)
                 print(row.model_dump_json(), file=ledger, flush=True)
@@ -336,7 +344,12 @@ async def probe(
                     or (row.estimated_cost_usd or 0) > reserve
                 ):
                     break
-    report = {**metadata, **summarize(rows), "skipped": len(cases) - len(rows)}
+    report = {
+        **metadata,
+        **summarize(rows),
+        "skipped": len(cases) - len(rows),
+        "finished_at": datetime.now(UTC).isoformat(),
+    }
     (output / "summary.json").write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8"
     )

@@ -137,3 +137,13 @@ def test_study_only_checks_selected_pair(aws):
     limits = preflight.check_account(aws, aws, aws, Decimal(2), models=pair)
     assert set(limits) == {(m.provider, m.model_id) for m in pair}
     assert aws.get_foundation_model_availability.call_count == 2
+
+
+def test_shorter_probe_limit_preserves_study_quota_check(aws):
+    for page in aws.get_paginator.return_value.paginate.return_value:
+        for entry in page["Quotas"]:
+            if "tokens" in entry["QuotaName"]:
+                entry["Value"] = 4352
+    assert preflight.check_account(aws, aws, aws, Decimal(1), output_limit=256)
+    with pytest.raises(ValueError, match="quotas"):
+        preflight.check_account(aws, aws, aws, Decimal(1))

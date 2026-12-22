@@ -1,17 +1,16 @@
 import asyncio
 import json
 import os
-import socket
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from decimal import Decimal
 from unittest.mock import Mock
 
 import boto3
 import httpx
 import pytest
-import uvicorn
 
 from app.config import Settings
+from evals.live import loopback
 
 TOKEN = "local-only-test-token-123456789012345"
 AUTH = {"Authorization": "Bearer " + TOKEN}
@@ -94,32 +93,15 @@ async def api(options):
 @asynccontextmanager
 async def loopback_api(options):
     """Exercise Uvicorn on an OS-assigned local port with no external services."""
-    from app.main import create_app
-
-    app = create_app(Settings(**options))
-    server = uvicorn.Server(uvicorn.Config(app, log_config=None, ws="none"))
-    try:
-        listener = socket.create_server(("127.0.0.1", 0))
-    except PermissionError:
-        pytest.skip("Loopback sockets are blocked in this environment")
-
-    with listener:
-        port = listener.getsockname()[1]
-        task = asyncio.create_task(server.serve(sockets=[listener]))
+    async with AsyncExitStack() as stack:
         try:
-            async with asyncio.timeout(5):
-                while not server.started:
-                    if task.done():
-                        await task
-                        pytest.fail("Uvicorn exited before startup")
-                    await asyncio.sleep(0.01)
-            async with httpx.AsyncClient(
-                base_url=f"http://127.0.0.1:{port}", headers=AUTH, trust_env=False
-            ) as client:
-                yield client
-        finally:
-            server.should_exit = True
-            await asyncio.wait_for(task, timeout=5)
+            url = await stack.enter_async_context(loopback(Settings(**options)))
+        except PermissionError:
+            pytest.skip("Loopback sockets are blocked in this environment")
+        async with httpx.AsyncClient(
+            base_url=url, headers=AUTH, trust_env=False
+        ) as client:
+            yield client
 
 
 def http_answer(model):

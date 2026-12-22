@@ -120,7 +120,15 @@ def verify_rates(catalog: PriceCatalog, offer: dict, *, models=MODELS) -> None:
                 )
 
 
-def check_account(freetier, bedrock, quotas, budget: Decimal, *, models=MODELS) -> dict:
+def check_account(
+    freetier,
+    bedrock,
+    quotas,
+    budget: Decimal,
+    *,
+    models=MODELS,
+    output_limit=OUTPUT_LIMIT,
+) -> dict:
     """Do not log account identifiers, credentials, or raw service responses."""
     plan = freetier.get_account_plan_state()
     expiry = plan.get("accountPlanExpirationDate")
@@ -174,7 +182,7 @@ def check_account(freetier, bedrock, quotas, budget: Decimal, *, models=MODELS) 
             )
 
         rpm, tpm = applied("requests"), applied("tokens")
-        if rpm < 1 or tpm < INPUT_ALLOWANCE + OUTPUT_LIMIT:
+        if rpm < 1 or tpm < INPUT_ALLOWANCE + output_limit:
             raise ValueError(
                 f"Missing or insufficient applied RPM/TPM quotas for {mid} in {REGION}"
             )
@@ -185,7 +193,9 @@ def check_account(freetier, bedrock, quotas, budget: Decimal, *, models=MODELS) 
     return limits
 
 
-def preflight(catalog: PriceCatalog, budget: Decimal, *, models=MODELS) -> dict:
+def preflight(
+    catalog: PriceCatalog, budget: Decimal, *, models=MODELS, output_limit=OUTPUT_LIMIT
+) -> dict:
     """Read regional prices, current plan, permissions and applied quotas only."""
     response = httpx.get(OFFER_URL, timeout=30)
     response.raise_for_status()
@@ -202,4 +212,5 @@ def preflight(catalog: PriceCatalog, budget: Decimal, *, models=MODELS) -> dict:
         boto3.client("service-quotas", region_name=REGION, config=config),
         budget,
         models=models,
+        output_limit=output_limit,
     )

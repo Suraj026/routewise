@@ -5,7 +5,8 @@ from secrets import token_hex
 import httpx
 
 from app.config import Settings
-from app.observability.events import TraceEvent
+from app.observability.events import ExportStatus, TraceEvent
+from app.observability.tracing import record
 
 _METADATA = {
     "request_id",
@@ -118,8 +119,7 @@ def langfuse_client(settings: Settings) -> httpx.AsyncClient | None:
 
 async def _send(client: httpx.AsyncClient, spans: list[dict]) -> bool:
     response = await client.post("/api/public/otel/v1/traces", json=_payload(spans))
-    if not response.is_success:
-        return False
+    response.raise_for_status()
     result = response.json() if response.content else {}
     return not int(result.get("partialSuccess", {}).get("rejectedSpans", 0))
 
@@ -130,13 +130,26 @@ async def export_trace(
     """One batch per request, no retries and no waiting beyond its remaining budget."""
     loop = asyncio.get_running_loop()
     limit = min(deadline, loop.time() + settings.langfuse_timeout_s)
-    if limit <= loop.time() or not events or events[-1].event != "completion":
+    if not events or events[-1].event != "completion" or not settings.langfuse_enabled:
         return False
+
+    def finish(status: ExportStatus, **fields) -> bool:
+        record(
+            settings,
+            events[-1].request_id,
+            "langfuse_export",
+            export_status=status,
+            **fields,
+        )
+        return status == "accepted"
+
+    if limit <= loop.time():
+        return finish("timeout")
     try:
         async with asyncio.timeout_at(limit):
             client = langfuse_client(settings)
             if client is None:
-                return False
+                return finish("invalid_config")
             async with client:
                 root = _span(events[-1])
                 children = [
@@ -145,9 +158,18 @@ async def export_trace(
                     if event.event in {"routing", "cache", "attempt"}
                     and event.request_id == root["traceId"]
                 ]
-                return await _send(client, [root, *children])
+                accepted = await _send(client, [root, *children])
+            return finish("accepted" if accepted else "rejected")
+    except httpx.HTTPStatusError as exc:
+        return finish("http_error", status_code=exc.response.status_code)
+    except (TimeoutError, httpx.TimeoutException):
+        return finish("timeout")
+    except httpx.TransportError:
+        return finish("connection_error")
+    except (httpx.InvalidURL, UnicodeError):
+        return finish("invalid_config")
     except Exception:  # noqa: BLE001 - isolate exporter failures from gateway requests
-        return False
+        return finish("export_error")
 
 
 async def export_scores(

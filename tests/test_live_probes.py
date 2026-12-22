@@ -140,6 +140,47 @@ def trace(tid, names):
 
 
 @pytest.mark.asyncio
+async def test_trace_command_loads_dotenv_and_verifies_one_fixture_chat(
+    config, tmp_path, respx_mock
+):
+    from argparse import Namespace
+
+    (tmp_path / ".env").write_text(
+        "ROUTEWISE_MODE=local\nROUTEWISE_LIVE_ENABLED=true\n"
+        "ROUTEWISE_LANGFUSE_ENABLED=true\n"
+        f"ROUTEWISE_LANGFUSE_BASE_URL={URL}\n"
+        "ROUTEWISE_LANGFUSE_SECRET_KEY=test-private-key\n"
+        "ROUTEWISE_LANGFUSE_PROJECT_ID=project\n"
+    )
+    post = respx_mock.post(URL + "/api/public/otel/v1/traces").respond(200, json={})
+
+    def read(request):
+        tid = request.url.params["traceId"]
+        return live.httpx.Response(200, json={"data": trace(tid, ["primary"])})
+
+    respx_mock.get(OBSERVATIONS).mock(side_effect=read)
+    result = await live.execute(Namespace(command="trace"))
+    assert post.call_count == 1 and len(respx_mock.calls) == 2
+    request = post.calls[0].request
+    assert request.headers["authorization"] == "Bearer test-private-key"
+    assert request.headers["langfuse-project-id"] == "project"
+    spans = json.loads(request.content)["resourceSpans"][0]["scopeSpans"][0]["spans"]
+    assert spans[0]["name"] == "routewise.chat"
+    assert b'"stringValue":"fixture"' in request.content
+    assert result["trace_id"] == spans[0]["traceId"]
+    assert result["verified"] is True
+    assert "test-private-key" not in json.dumps(result)
+
+
+@pytest.mark.asyncio
+async def test_trace_command_disabled_stays_offline(config, respx_mock):
+    config.langfuse_enabled = False
+    with pytest.raises(ValueError, match="ROUTEWISE_LANGFUSE_ENABLED"):
+        await live.trace_check(config)
+    assert not respx_mock.calls
+
+
+@pytest.mark.asyncio
 async def test_readback_matches_ids_and_checks_cached_and_fallback_spans(
     config, respx_mock, tmp_path
 ):

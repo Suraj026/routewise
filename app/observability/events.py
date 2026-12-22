@@ -6,7 +6,18 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas import CacheStatus, FailureCategory, ProviderName
 
-EventName = Literal["request", "routing", "cache", "attempt", "completion", "replay"]
+EventName = Literal[
+    "request", "routing", "cache", "attempt", "completion", "replay", "langfuse_export"
+]
+ExportStatus = Literal[
+    "accepted",
+    "invalid_config",
+    "timeout",
+    "connection_error",
+    "http_error",
+    "rejected",
+    "export_error",
+]
 
 
 class TraceEvent(BaseModel):
@@ -22,6 +33,7 @@ class TraceEvent(BaseModel):
     split: Literal["validation", "test"] | None = None
     endpoint: Literal["health", "models", "chat", "other"] | None = None
     status_code: int | None = Field(default=None, ge=100, le=599)
+    export_status: ExportStatus | None = None
     duration_ms: float | None = Field(default=None, ge=0)
     strategy: Literal["small", "strong", "random", "rule", "intelligent"] | None = None
     selected_role: Literal["small", "strong"] | None = None

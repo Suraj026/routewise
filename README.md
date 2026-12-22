@@ -180,7 +180,15 @@ Export is off by default. Test the integration with a mock Langfuse receiver, wi
 uv run --no-sync python -m pytest -q tests/test_observability.py tests/test_langfuse.py
 ```
 
-To send traces to your own project, set `ROUTEWISE_LANGFUSE_BASE_URL` to its [regional HTTPS origin](https://langfuse.com/docs/api-and-data-platform/features/public-api), set `ROUTEWISE_LANGFUSE_PROJECT_ID` and `ROUTEWISE_LANGFUSE_SECRET_KEY` privately, then set `ROUTEWISE_LANGFUSE_ENABLED=true` and restart the gateway. This sends metadata even in fixture mode. Model access remains a separate opt-in.
+Run from the repository root. RouteWise reads `.env` at startup. Set `ROUTEWISE_LANGFUSE_BASE_URL` to your project's [regional HTTPS origin](https://langfuse.com/docs/api-and-data-platform/features/public-api), add `ROUTEWISE_LANGFUSE_PROJECT_ID` and `ROUTEWISE_LANGFUSE_SECRET_KEY` privately, then set `ROUTEWISE_LANGFUSE_ENABLED=true`. Exported variables override the file. Restart any running gateway after changes. New authenticated requests automatically send metadata, including in fixture mode. Earlier requests cannot be backfilled.
+
+To check tracing without starting a server or using AWS, run the following command. It sends one synthetic chat trace to Langfuse and checks that the routing, cache and generation observations appear under the same trace ID. The project key needs trace write and read access.
+
+```bash
+uv run --no-sync python -m evals.live trace
+```
+
+Look for `"verified": true` and search the returned trace ID in the `fixture` environment. The `langfuse_export` log records the upload outcome. An `accepted` upload can take time to appear. The command retries reads only. For `http_error` with 401 or 403, check the region, project ID, key and permissions. For `timeout`, try `ROUTEWISE_LANGFUSE_TIMEOUT_S=5`. The separate `estimate` and `check` commands create no traces.
 
 Run the local chat example twice. Look up each response's `X-Request-ID` as the trace ID in Langfuse. Each [OpenTelemetry trace](https://langfuse.com/integrations/native/opentelemetry) shows the route and cache lookup. Only actual attempts create generation spans. A fallback adds a second generation. Usage and estimated cost are included when available. The gateway sends one batch after the response body, within the remaining request budget and `ROUTEWISE_LANGFUSE_TIMEOUT_S` (default 1 second). Failed or late exports are dropped without retrying. The console log level does not filter traces.
 
@@ -218,7 +226,7 @@ First check the estimated reservation offline. With the frozen prices and fallba
 uv run --no-sync python -m evals.live estimate
 ```
 
-In Bash, enter the HTTPS origin for your [Langfuse region](https://langfuse.com/docs/api-and-data-platform/features/public-api), project ID and secret key. Use a project key with trace read and write access. The secret prompt hides your input. The `check` command reads Langfuse observations and verifies AWS plan status, remaining credits, model access, prices and quotas. It makes no model calls. Check credit eligibility separately.
+If you configured [Langfuse in `.env`](#optional-langfuse-tracing), skip the Bash prompts below and run just the `check` command. Otherwise, enter the HTTPS origin for your [Langfuse region](https://langfuse.com/docs/api-and-data-platform/features/public-api), project ID and secret key. Use a project key with trace read and write access. The secret prompt hides your input. The `check` command reads Langfuse observations and verifies AWS plan status, remaining credits, model access, prices and quotas. It makes no model calls. Check credit eligibility separately.
 
 ```bash
 read -rp "Langfuse HTTPS origin without /api (e.g. https://us.cloud.langfuse.com) > " ROUTEWISE_LANGFUSE_BASE_URL

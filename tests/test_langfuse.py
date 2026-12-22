@@ -82,6 +82,49 @@ def test_default_and_secret(config):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
+    "result,outcome",
+    [
+        (httpx.Response(200, json={}), "accepted"),
+        (httpx.Response(401, text="private error"), "http_error"),
+        (
+            httpx.Response(200, json={"partialSuccess": {"rejectedSpans": 1}}),
+            "rejected",
+        ),
+        (httpx.ReadTimeout("private error"), "timeout"),
+        (httpx.ConnectError("private error"), "connection_error"),
+        (None, "invalid_config"),
+    ],
+)
+async def test_export_logs_safe_outcome_without_breaking_chat(
+    config, respx_mock, monkeypatch, result, outcome
+):
+    from app.observability import tracing
+
+    config.log_level = "INFO"
+    if result is None:
+        config.langfuse_project_id = None
+    else:
+        respx_mock.post(TRACES).mock(side_effect=[result])
+    tracing._pending.join()
+    lines = []
+    monkeypatch.setattr(tracing, "_write", lines.append)
+    async with api(config) as client:
+        response = await client.post(PATH, json=BODY)
+    tracing._pending.join()
+    assert response.status_code == 200
+    events = [json.loads(line) for line in lines]
+    [export] = [event for event in events if event["event"] == "langfuse_export"]
+    assert export["request_id"] == response.headers["x-request-id"]
+    assert export["export_status"] == outcome
+    assert export["level"] == ("INFO" if outcome == "accepted" else "WARNING")
+    if outcome == "http_error":
+        assert export["status_code"] == 401
+    for value in (TOKEN, KEY, "private prompt", "private error"):
+        assert value not in "".join(lines)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
     "override",
     [
         {"langfuse_enabled": False},

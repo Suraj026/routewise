@@ -50,7 +50,11 @@ def record(settings: Settings, request_id: str, event: EventName, **fields) -> N
         level = "INFO"
         if status >= 500:
             level = "ERROR"
-        elif status >= 400 or fields.get("failure"):
+        elif (
+            status >= 400
+            or fields.get("failure")
+            or fields.get("export_status") not in (None, "accepted")
+        ):
             level = "WARNING"
         item = TraceEvent(
             event=event,

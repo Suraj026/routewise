@@ -99,6 +99,8 @@ async def observations(
         "fields": "core,basic",
         "limit": 1 if wanted is None else 1000,
     }
+    if wanted and len(wanted) == 1:
+        params["traceId"] = next(iter(wanted))
     async with client, asyncio.timeout(30):
         while True:
             result = await client.get(
@@ -240,8 +242,56 @@ async def verify(settings: Settings, output: Path) -> dict:
     return evidence
 
 
+async def trace_check(config: Settings) -> dict:
+    """Exercise the gateway exporter with one synthetic chat, without AWS or a server."""
+    if not config.langfuse_enabled:
+        raise ValueError("Set ROUTEWISE_LANGFUSE_ENABLED=true in .env to send a trace")
+    from app.main import create_app
+
+    token = token_urlsafe(32)
+    settings = config.model_copy(
+        update={
+            "mode": "fixture",
+            "live_enabled": False,
+            "fallback_enabled": False,
+            "cache_enabled": True,
+            "gateway_token": SecretStr(token),
+            "log_level": "INFO",
+        }
+    )
+    start = datetime.now(UTC) - timedelta(seconds=1)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_app(settings)),
+        base_url="http://localhost",
+    ) as client:
+        response = await client.post(
+            "/v1/chat/completions",
+            headers={"Authorization": f"Bearer {token}"},
+            json={
+                "model": "routewise-rule",
+                "messages": [{"role": "user", "content": "Trace check"}],
+            },
+        )
+    if not response.is_success:
+        raise ValueError(f"Fixture chat failed (HTTP {response.status_code})")
+    tid = response.headers["x-request-id"]
+    row = {"attempts": ["success"], "cache_status": "miss"}
+    # Indexing may lag behind ingestion. Retry reads only, never the upload.
+    for delay in (0, 1, 2, 4):
+        await asyncio.sleep(delay)
+        grouped = await observations(settings, start, datetime.now(UTC), {tid})
+        if matches(row, grouped.get(tid, [])):
+            return {"trace_id": tid, "verified": True}
+    raise ValueError(
+        f"Trace {tid} not fully visible yet. Check the langfuse_export log and "
+        "the fixture environment in Langfuse."
+    )
+
+
 async def execute(args):
     config = Settings()
+    if args.command == "trace":
+        return await trace_check(config)
     if args.command == "verify":
         return await verify(config, args.output)
     if args.command == "run":
@@ -261,6 +311,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("estimate", help="Offline reservation with the frozen policy")
+    commands.add_parser(
+        "trace", help="Send and verify one Langfuse fixture trace without AWS"
+    )
     commands.add_parser(
         "check", help="Read Langfuse and AWS readiness without inference"
     )

@@ -114,7 +114,15 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 
 ### Try routing locally
 
-Run these commands in one Bash session. They generate a temporary token, start the local API and check access without making any provider calls.
+Run the automated gateway checks without credentials or provider calls.
+
+```bash
+uv run --no-sync python -m pytest -q -rs tests/test_live_gateway.py -k 'fixture_smoke or recovery_and_expiry'
+```
+
+Expect three passes. The first two checks send identical requests through FastAPI in memory and through Uvicorn on a temporary local port. Both verify authentication, a cache miss followed by a hit, and distinct request IDs. If the environment blocks local sockets, pytest skips the Uvicorn check. The third check simulates a Bedrock timeout, recovery and DynamoDB cache expiry.
+
+To inspect the responses yourself, run these commands in one Bash session. They generate a temporary token, start the local API and check access without making any provider calls.
 
 ```bash
 export ROUTEWISE_MODE=fixture

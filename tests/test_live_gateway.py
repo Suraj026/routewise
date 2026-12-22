@@ -1,6 +1,7 @@
 import asyncio
 import json
 import os
+import socket
 from contextlib import asynccontextmanager
 from decimal import Decimal
 from unittest.mock import Mock
@@ -8,6 +9,7 @@ from unittest.mock import Mock
 import boto3
 import httpx
 import pytest
+import uvicorn
 
 from app.config import Settings
 
@@ -87,6 +89,37 @@ async def api(options):
         ) as client,
     ):
         yield client
+
+
+@asynccontextmanager
+async def loopback_api(options):
+    """Exercise Uvicorn on an OS-assigned local port with no external services."""
+    from app.main import create_app
+
+    app = create_app(Settings(**options))
+    server = uvicorn.Server(uvicorn.Config(app, log_config=None, ws="none"))
+    try:
+        listener = socket.create_server(("127.0.0.1", 0))
+    except PermissionError:
+        pytest.skip("Loopback sockets are blocked in this environment")
+
+    with listener:
+        port = listener.getsockname()[1]
+        task = asyncio.create_task(server.serve(sockets=[listener]))
+        try:
+            async with asyncio.timeout(5):
+                while not server.started:
+                    if task.done():
+                        await task
+                        pytest.fail("Uvicorn exited before startup")
+                    await asyncio.sleep(0.01)
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", headers=AUTH, trust_env=False
+            ) as client:
+                yield client
+        finally:
+            server.should_exit = True
+            await asyncio.wait_for(task, timeout=5)
 
 
 def http_answer(model):
@@ -279,3 +312,87 @@ def test_lambda_http_api_v2(monkeypatch):
     assert json.loads(first["body"])["routing"]["cache_status"] == "miss"
     assert json.loads(second["body"])["routing"]["cache_status"] == "hit"
     assert first["headers"]["x-request-id"] != second["headers"]["x-request-id"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transport", ["asgi", "uvicorn"])
+async def test_fixture_smoke(transport):
+    options = {"mode": "fixture", "gateway_token": TOKEN, "cache_enabled": True}
+    body = {**BODY, "model": "routewise-rule"}
+    connect = api if transport == "asgi" else loopback_api
+    async with connect(options) as client:
+        denied = await client.post(
+            PATH, headers={"Authorization": "Bearer wrong"}, json=body
+        )
+        assert denied.status_code == 401
+        health = await client.get("/health")
+        assert health.status_code == 200 and health.json()["mode"] == "fixture"
+        models = await client.get("/models")
+        assert body["model"] in {model["id"] for model in models.json()["data"]}
+
+        first = await client.post(PATH, json=body)
+        second = await client.post(PATH, json=body)
+        for response, status in [(first, "miss"), (second, "hit")]:
+            assert response.status_code == 200
+            info = response.json()["routing"]
+            assert info["request_id"] == response.headers["x-request-id"]
+            assert info["synthetic"] and info["selected_role"] == "small"
+            assert info["cache_status"] == status
+        assert first.headers["x-request-id"] != second.headers["x-request-id"]
+        assert first.json()["choices"] == second.json()["choices"]
+
+
+@pytest.mark.asyncio
+async def test_aws_fallback_recovery_and_expiry(options, monkeypatch):
+    from app import main
+    from app.routing.gateway import Gateway
+
+    options.update(
+        mode="aws",
+        small_model=SMALL,
+        strong_model=STRONG,
+        fallback_enabled=True,
+        fallback_model=STRONG,
+        cache_table="answers",
+        cache_ttl_s=10,
+    )
+    now = 1000
+    monkeypatch.setattr(
+        main, "Gateway", lambda settings: Gateway(settings, clock=lambda: now)
+    )
+    db, bedrock = Mock(), Mock()
+    services = {"bedrock-runtime": bedrock, "dynamodb": db}
+    monkeypatch.setattr(boto3, "client", lambda service, **kwargs: services[service])
+    db.get_item.return_value = {}
+    answer = {
+        "output": {"message": {"role": "assistant", "content": [{"text": "answer"}]}},
+        "stopReason": "end_turn",
+        "usage": {"inputTokens": 100, "outputTokens": 50},
+    }
+    bedrock.converse.side_effect = [TimeoutError(), answer, answer, answer]
+    async with api(options) as client:
+        fallback = await client.post(PATH, json=BODY)
+        info = fallback.json()["routing"]
+        assert info["fallback_used"] and info["fallback_reason"] == "timeout"
+        assert info["served_model"] == STRONG["model_id"]
+        db.put_item.assert_not_called()
+
+        recovered = await client.post(PATH, json=BODY)
+        info = recovered.json()["routing"]
+        assert info["cache_status"] == "miss" and not info["fallback_used"]
+        assert info["served_model"] == SMALL["model_id"]
+        item = db.put_item.call_args.kwargs["Item"]
+        assert item["expires_at"] == {"N": "1010"}
+        db.get_item.return_value = {"Item": item}
+
+        now = 1009
+        cached = await client.post(PATH, json=BODY)
+        assert cached.json()["routing"]["cache_status"] == "hit"
+        assert bedrock.converse.call_count == 3
+        now = 1010
+        expired = await client.post(PATH, json=BODY)
+        assert expired.json()["routing"]["cache_status"] == "miss"
+        assert db.put_item.call_count == 2
+    assert [call.kwargs["modelId"] for call in bedrock.converse.call_args_list] == [
+        model["model_id"] for model in (SMALL, STRONG, SMALL, SMALL)
+    ]

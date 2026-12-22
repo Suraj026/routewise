@@ -1,4 +1,5 @@
 from decimal import Decimal
+from time import time
 from typing import Literal, Self
 
 from pydantic import (
@@ -12,6 +13,8 @@ from pydantic import (
     model_validator,
 )
 
+ProviderName = Literal["bedrock", "groq", "openrouter", "fixture"]
+
 
 class ModelRef(BaseModel):
     """
@@ -23,7 +26,7 @@ class ModelRef(BaseModel):
         extra="forbid",
     )
 
-    provider: Literal["bedrock", "groq", "openrouter", "fixture"] = Field(
+    provider: ProviderName = Field(
         description="The provider to use for the application.",
     )
     model_id: str = Field(
@@ -295,3 +298,161 @@ class Decision(BaseModel):
             raise ValueError("Fixed strategy and selected role must match")
 
         return self
+
+
+class AssistantMessage(Message):
+    role: Literal["assistant"] = "assistant"
+    content: str = Field(min_length=1, repr=False)
+
+
+class ChatChoice(BaseModel, extra="forbid", strict=True):
+    index: Literal[0] = 0
+    message: AssistantMessage
+    finish_reason: Literal["stop", "length"]
+
+
+class ChatUsage(BaseModel, extra="forbid", strict=True):
+    prompt_tokens: int | None = Field(ge=0)
+    completion_tokens: int | None = Field(ge=0)
+    total_tokens: int | None = Field(ge=0)
+
+    @model_validator(mode="after")
+    def check_total(self) -> Self:
+        counts = Usage(
+            input_tokens=self.prompt_tokens, output_tokens=self.completion_tokens
+        )
+        if self.total_tokens != counts.total_tokens:
+            raise ValueError("Incorrect total_tokens")
+        return self
+
+
+CacheStatus = Literal["hit", "miss", "bypass"]
+
+
+class RoutingInfo(Decision):
+    """The original decision plus the outcome of this request."""
+
+    request_id: str = Field(min_length=1)
+    served_provider: ProviderName
+    served_model: str = Field(min_length=1)
+    fallback_used: bool
+    cache_status: CacheStatus
+    usage_historical: bool
+    estimated_cost_usd: Decimal | None = Field(ge=0)
+    cost_complete: bool
+
+    @model_validator(mode="after")
+    def check_outcome(self) -> Self:
+        selected = (self.selected_model.provider, self.selected_model.model_id)
+        changed = selected != (self.served_provider, self.served_model)
+        if changed != self.fallback_used:
+            raise ValueError("Served model conflicts with fallback status")
+        hit = self.cache_status == "hit"
+        if hit and self.fallback_used:
+            raise ValueError("A fallback cannot be a cache hit")
+        if self.usage_historical != hit:
+            raise ValueError("Only cache hits replay historical usage")
+        if hit and (self.estimated_cost_usd != 0 or not self.cost_complete):
+            raise ValueError("A cache hit must have zero incremental cost")
+        if self.cost_complete and self.estimated_cost_usd is None:
+            raise ValueError("Complete cost requires an estimate")
+        return self
+
+
+class ChatResponse(BaseModel, extra="forbid", strict=True):
+    """One non-streaming completion, including RouteWise routing metadata."""
+
+    id: str = Field(min_length=1)
+    object: Literal["chat.completion"] = "chat.completion"
+    created: int = Field(default_factory=lambda: int(time()), ge=0)
+    model: str = Field(min_length=1)
+    choices: list[ChatChoice] = Field(min_length=1, max_length=1)
+    usage: ChatUsage
+    routing: RoutingInfo
+
+    @model_validator(mode="after")
+    def check_completion(self) -> Self:
+        if self.id != f"chatcmpl-{self.routing.request_id}":
+            raise ValueError("Completion ID must match this request")
+        if self.model != self.routing.served_model:
+            raise ValueError("Response model must be the served model")
+        if (
+            self.routing.cache_status == "hit"
+            and self.choices[0].finish_reason != "stop"
+        ):
+            raise ValueError("Truncated answers cannot be cache hits")
+        return self
+
+    @classmethod
+    def from_generation(
+        cls,
+        decision: Decision,
+        answer: Generation,
+        *,
+        request_id: str,
+        cache_status: CacheStatus,
+        fallback_used: bool = False,
+    ) -> Self:
+        """Build a fresh public response without passing through provider IDs."""
+        hit = cache_status == "hit"
+        cost = Decimal(0) if hit else answer.estimated_cost_usd
+        return cls(
+            id=f"chatcmpl-{request_id}",
+            model=answer.model.model_id,
+            choices=[
+                ChatChoice(
+                    message=AssistantMessage(content=answer.text),
+                    finish_reason=answer.finish_reason,
+                )
+            ],
+            usage=ChatUsage(
+                prompt_tokens=answer.usage.input_tokens,
+                completion_tokens=answer.usage.output_tokens,
+                total_tokens=answer.usage.total_tokens,
+            ),
+            routing=RoutingInfo(
+                **decision.model_dump(),
+                request_id=request_id,
+                served_provider=answer.model.provider,
+                served_model=answer.model.model_id,
+                fallback_used=fallback_used,
+                cache_status=cache_status,
+                usage_historical=hit,
+                estimated_cost_usd=cost,
+                # A failed primary may also have incurred an unknown charge.
+                cost_complete=cost is not None and not fallback_used,
+            ),
+        )
+
+
+_PUBLIC_ERRORS = {
+    400: ("invalid_request", "invalid_request_error", "Invalid request."),
+    401: ("unauthorized", "authentication_error", "Authentication required."),
+    413: ("request_too_large", "invalid_request_error", "Request is too large."),
+    429: ("rate_limit", "rate_limit_error", "Too many requests."),
+    500: ("internal_error", "server_error", "Internal server error."),
+    502: ("upstream_error", "server_error", "Invalid provider response."),
+    503: ("unavailable", "server_error", "Service unavailable."),
+    504: ("timeout", "server_error", "Request deadline exceeded."),
+}
+
+
+class ErrorDetail(BaseModel, extra="forbid", strict=True):
+    code: str
+    type: str
+    message: str
+    request_id: str = Field(min_length=1)
+
+
+class ErrorResponse(BaseModel, extra="forbid", strict=True):
+    error: ErrorDetail
+
+    @classmethod
+    def for_status(cls, status: int, *, request_id: str) -> Self:
+        """Use fixed public messages so provider errors and prompts stay private."""
+        code, kind, message = _PUBLIC_ERRORS.get(status, _PUBLIC_ERRORS[500])
+        return cls(
+            error=ErrorDetail(
+                code=code, type=kind, message=message, request_id=request_id
+            )
+        )

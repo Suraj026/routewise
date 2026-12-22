@@ -3,11 +3,36 @@ from decimal import Decimal
 
 import pytest
 
-from app.schemas import Generation, ModelRef, Price, Usage
+from app.schemas import Decision, Generation, ModelRef, Price, Usage
 from evals.contracts import Attempt, Question, ResponseRow
 from evals.prompts import prompt_digest, render_prompt
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
+
+
+@pytest.fixture
+def chat_result():
+    primary = ModelRef(provider="fixture", model_id="small")
+    decision = Decision(
+        strategy="intelligent",
+        selected_role="small",
+        selected_model=primary,
+        confidence=0.75,
+        threshold=0.75,
+        router_version="v2",
+        routing_ms=1.5,
+    )
+    answer = Generation(
+        request_id="req-1",
+        upstream_request_id="private-id",
+        model=primary,
+        text="  Four.\n",
+        finish_reason="stop",
+        usage=Usage(input_tokens=8, output_tokens=2),
+        latency_ms=12,
+        estimated_cost_usd=Decimal("0.0001"),
+    )
+    return decision, answer
 
 
 @pytest.fixture

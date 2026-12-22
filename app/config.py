@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import Field, FiniteFloat, model_validator
+from pydantic import Field, FiniteFloat, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from .providers.pricing import PriceCatalog, load_prices, validate_price_coverage
@@ -24,6 +24,12 @@ class Settings(BaseSettings):
     mode: Literal["fixture", "local", "aws"] = Field(
         default="fixture",
         description="The mode of operation for the application.",
+    )
+    gateway_token: SecretStr | None = Field(
+        default=None,
+        repr=False,
+        exclude=True,
+        description="Bearer token for the HTTP gateway. Offline commands do not need it.",
     )
     routing_threshold: float = Field(
         default=0.5,
@@ -141,6 +147,7 @@ class Settings(BaseSettings):
         extra="ignore",
         case_sensitive=False,
         str_strip_whitespace=True,
+        hide_input_in_errors=True,
     )
 
 

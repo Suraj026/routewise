@@ -1,0 +1,77 @@
+import re
+from secrets import compare_digest
+from uuid import uuid4
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from app.config import Settings, load_settings
+from app.schemas import ChatRequest, ErrorResponse
+
+
+def _error(request: Request, status: int) -> JSONResponse:
+    request_id = request.state.request_id
+    body = ErrorResponse.for_status(status, request_id=request_id)
+    headers = {"X-Request-ID": request_id}
+    if status == 401:
+        headers["WWW-Authenticate"] = "Bearer"
+    return JSONResponse(
+        body.model_dump(mode="json"), status_code=status, headers=headers
+    )
+
+
+def _authorized(request: Request, token: str) -> bool:
+    headers = request.headers.getlist("authorization")
+    if len(headers) != 1:
+        return False
+    scheme, _, credential = headers[0].partition(" ")
+    return (
+        scheme.lower() == "bearer"
+        and credential.isascii()
+        and compare_digest(credential.lstrip(" "), token)
+    )
+
+
+def create_app(settings: Settings) -> FastAPI:
+    app = FastAPI(title="RouteWise")
+    token = settings.gateway_token.get_secret_value() if settings.gateway_token else ""
+    configured = re.fullmatch(r"[A-Za-z0-9._~+/-]{32,}=*", token) is not None
+
+    @app.middleware("http")
+    async def authenticate(request: Request, call_next):
+        # Authenticate before FastAPI reads or validates a chat body.
+        request.state.request_id = uuid4().hex
+        if request.scope["scheme"] != "https" and (
+            request.client is None or request.client.host not in {"127.0.0.1", "::1"}
+        ):
+            return _error(request, 400)
+        if not configured:
+            return _error(request, 503)
+        if not _authorized(request, token):
+            return _error(request, 401)
+        response = await call_next(request)
+        response.headers["X-Request-ID"] = request.state.request_id
+        return response
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(request: Request, exc: RequestValidationError):
+        return _error(request, 400)
+
+    @app.get("/health")
+    async def health():
+        return {"status": "ok", "mode": settings.mode, "router_available": False}
+
+    @app.get("/models")
+    async def models():
+        return {"object": "list", "data": []}
+
+    @app.post("/v1/chat/completions")
+    async def chat(request: Request, body: ChatRequest):
+        # No model is enabled until the router and provider are connected.
+        return _error(request, 503)
+
+    return app
+
+
+app = create_app(load_settings())

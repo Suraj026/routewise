@@ -53,6 +53,16 @@ def test_environment_override(monkeypatch):
     assert settings.routing_threshold == 0.8
 
 
+def test_gateway_token_stays_out_of_config_output(monkeypatch):
+    token = "example-test-token-1234567890-abcdef"
+    monkeypatch.setenv("ROUTEWISE_GATEWAY_TOKEN", token)
+    settings = load_settings()
+    assert settings.gateway_token.get_secret_value() == token
+    assert token not in repr(settings)
+    assert "gateway_token" not in settings.model_dump()
+    assert token not in settings.model_dump_json()
+
+
 @pytest.mark.parametrize("mode", ["fixture", "local", "aws"])
 def test_valid_mode(mode):
     assert Settings(mode=mode).mode == mode

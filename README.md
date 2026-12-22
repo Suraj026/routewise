@@ -13,7 +13,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | 1 · Local setup | Make development and testing reproducible with validated configuration, locked dependencies and CI. | Complete |
 | 2 · Providers and pilot | Compare candidate models on the same benchmark questions and select a pair based on accuracy and cost. | Complete |
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
-| 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Planned |
+| 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | In progress |
 | 5 · Observability | Use Langfuse traces and CloudWatch metrics to track routing decisions, latency, cost and failures. | Planned |
 | 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway after local validation and approval. | Planned |
 | 7 · Reporting and cleanup | Publish reproducible benchmark results and confirm that all temporary AWS resources have been removed. | Planned |
@@ -101,12 +101,35 @@ The default mode is `fixture`. An optional local `.env` can be created with `cp 
 | Setting in [.env.example](.env.example) | Default or behavior |
 | --- | --- |
 | `ROUTEWISE_MODE` | `fixture`. The settings schema also accepts `local` and `aws`. Changing the mode does not deploy resources. |
+| `ROUTEWISE_GATEWAY_TOKEN` | Required to serve HTTP requests in every mode. Use a random bearer token of at least 32 characters. Offline experiments do not need it. |
 | `ROUTEWISE_AWS_REGION`, `ROUTEWISE_SERVICE_TIER` | `us-east-1`, `standard`. Price lookup requires an exact provider, model, region and tier match. |
 | `ROUTEWISE_PILOT_MODELS` | JSON array of candidate model references. The serving pair is configured separately. |
 | `ROUTEWISE_SMALL_MODEL`, `ROUTEWISE_STRONG_MODEL` | Both unset until a pair is chosen. Set the two JSON model references together. |
 | `ROUTEWISE_PRICING_FILE` | Optional in fixture mode. Live pricing requires a verified snapshot. Never use the synthetic file for live estimates. |
 | `ROUTEWISE_ROUTING_THRESHOLD` | The configuration default is `0.5`. The frozen benchmark policy uses `0.75`, selected on validation. |
 | `ROUTEWISE_FALLBACK_ENABLED`, `ROUTEWISE_CACHE_TTL_S` | Fallback defaults to off. The configured cache lifetime is 900 seconds. Both mechanisms are planned for serving only. |
+
+### Check gateway authentication locally
+
+Run these commands in one Bash session. They generate a temporary token, start the local API and check access without making any provider calls.
+
+```bash
+export ROUTEWISE_MODE=fixture
+export ROUTEWISE_GATEWAY_TOKEN="$(uv run --no-sync python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+uv run --no-sync uvicorn app.main:app --host 127.0.0.1 --port 8000 &
+gateway_pid=$!
+
+# Expect 401 without a token, then 200 with the token.
+curl --retry 5 --retry-connrefused -i http://127.0.0.1:8000/health
+curl -i -H @- http://127.0.0.1:8000/health <<< "Authorization: Bearer $ROUTEWISE_GATEWAY_TOKEN"
+
+kill "$gateway_pid"
+unset ROUTEWISE_GATEWAY_TOKEN
+```
+
+The gateway checks the [bearer header](https://www.rfc-editor.org/rfc/rfc6750.html#section-2.1) before parsing a request and returns a fresh `X-Request-ID`. Use HTTPS outside loopback. A missing or invalid server token returns `503`. With a valid configuration, missing, incorrect or duplicate credentials return `401`.
+
+Routing is still pending. Authenticated `GET /health` reports `router_available: false`, `GET /models` returns an empty list, and valid `POST /v1/chat/completions` requests return `503`. Invalid chat requests, including streaming, return `400`.
 
 ## Planned architecture
 
@@ -133,7 +156,7 @@ flowchart TD
 
 The benchmark bypasses caching and fallback so every label belongs to the requested model. The gateway will use the frozen router, an in-memory cache locally and DynamoDB on AWS. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and CloudWatch metrics will use correlation IDs with prompt logging off by default.
 
-The planned authenticated endpoints are `POST /v1/chat/completions`, `GET /health` and `GET /models`. Terraform deployment and teardown will follow local validation and explicit approval. No provisioning is part of local setup.
+Terraform deployment and teardown will follow local validation and explicit approval. No provisioning is part of local setup.
 
 ## Evaluation protocol
 

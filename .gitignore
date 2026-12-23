@@ -31,7 +31,10 @@ artifacts/
 *.tfstate
 *.tfstate.*
 *.tfvars
+*.tfvars.json
 *.tfplan
+crash.log
+crash.*.log
 
 # Build outputs
 build/

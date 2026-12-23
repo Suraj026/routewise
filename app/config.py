@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     bedrock_endpoint: str | None = None
     cache_table: str | None = None
     gateway_token_parameter: str | None = None
+    langfuse_secret_key_parameter: str | None = None
     groq_api_key_parameter: str | None = None
     openrouter_api_key_parameter: str | None = None
     router_path: Path = Path("artifacts/study-oregon-v2/router.joblib")

@@ -1,5 +1,7 @@
 import asyncio
 import json
+from contextlib import closing
+from functools import lru_cache
 from secrets import token_hex
 
 import httpx
@@ -7,6 +9,7 @@ import httpx
 from app.config import Settings
 from app.observability.events import ExportStatus, TraceEvent
 from app.observability.tracing import record
+from app.providers.runtime import aws_client, secure_parameter
 
 _METADATA = {
     "request_id",
@@ -124,6 +127,13 @@ async def _send(client: httpx.AsyncClient, spans: list[dict]) -> bool:
     return not int(result.get("partialSuccess", {}).get("rejectedSpans", 0))
 
 
+@lru_cache(maxsize=1)
+def _trace_key(region: str, name: str):
+    """Cache successful reads for the lifetime of this Lambda instance."""
+    with closing(aws_client("ssm", region)) as ssm:
+        return secure_parameter(ssm, name)
+
+
 async def export_trace(
     settings: Settings, events: list[TraceEvent], deadline: float
 ) -> bool:
@@ -147,6 +157,13 @@ async def export_trace(
         return finish("timeout")
     try:
         async with asyncio.timeout_at(limit):
+            # Keep optional SSM access inside the export deadline, after inference.
+            parameter = settings.langfuse_secret_key_parameter
+            if settings.mode == "aws" and settings.live_enabled and parameter:
+                key = await asyncio.to_thread(
+                    _trace_key, settings.aws_region, parameter
+                )
+                settings = settings.model_copy(update={"langfuse_secret_key": key})
             client = langfuse_client(settings)
             if client is None:
                 return finish("invalid_config")

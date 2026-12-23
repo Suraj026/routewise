@@ -311,7 +311,64 @@ The [compact scorer](app/routing/compact.py) uses the original vocabulary, TF-ID
 
 Keep both build outputs together. `build/routewise.zip` contains the gateway, runtime dependencies, compact model, policy and reference prices. `build/routewise.json` provides the matching file paths, policy checksum and region for the Lambda environment. Both are ignored by Git. Deployment still requires explicit approval.
 
-## Planned architecture
+### Validate Terraform locally
+
+Build the Lambda ZIP first. The [Terraform module](infrastructure/terraform/) reads the matching settings, the frozen model pair and the Oregon price catalog. From the repository root, use [Terraform 1.13.5](https://releases.hashicorp.com/terraform/1.13.5/) or a compatible release. The first line also supports a project-local Terraform binary.
+
+```bash
+export PATH="$PWD/build/tools:$PATH"
+terraform -chdir=infrastructure/terraform fmt -check -recursive
+terraform -chdir=infrastructure/terraform init -backend=false -lockfile=readonly
+terraform -chdir=infrastructure/terraform validate
+terraform -chdir=infrastructure/terraform test
+```
+
+Initialization downloads the locked provider. [Mock-provider tests](https://developer.hashicorp.com/terraform/language/tests/mocking) check the default resources, optional backup and tracing, and rejection of wildcard parameter paths. They need no AWS credentials. CI uses disposable package inputs for these tests and separately exercises the Lambda build with a fitted fixture.
+
+### AWS demo and cleanup
+
+**Deployment requires explicit approval.** The module targets Oregon. It exposes three HTTP routes and FastAPI checks the bearer token on each one. Invalid requests can still invoke Lambda. The default [HTTP throttle](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-throttling.html) is two requests per second with a burst of four. It is best effort. The application, Lambda and HTTP integration have 24, 28 and 30 second timeouts respectively.
+
+The function role can invoke the selected [Bedrock models and default project](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_Converse.html), read the configured SSM parameters, read and write individual cache entries, and write its own log streams. The [dashboard](infrastructure/terraform/monitoring.tf) tracks HTTP counts and errors, Lambda invocations and failures, P95 latency and duration, and application, provider and fallback counters. Both log groups retain three days. Review charges for inference, logs, custom metrics, the dashboard and API traffic before applying.
+
+Supply an existing [SSM SecureString](https://docs.aws.amazon.com/systems-manager/latest/userguide/secure-string-parameter-kms-encryption.html) named `/routewise/demo/gateway-token` in `us-west-2` or set `gateway_token_parameter` to another path. Use the default SSM encryption key and a random 64-character hex token. Keep secret values outside Terraform. The module does not read the local `.env`. Successful secret reads are cached per Lambda instance, so refresh the function after rotating keys.
+
+Fallback and Langfuse are off by default. To opt in, use the relevant settings in a private `infrastructure/terraform/terraform.tfvars`. Confirm model access and price coverage before enabling a backup. The example uses the third model in the study catalog. Replace the Langfuse origin and project ID with those of the intended project. Supply a separate SecureString for the trace key.
+
+```hcl
+fallback_model_id = "openai.gpt-oss-20b-1:0"
+langfuse = {
+  base_url         = "https://us.cloud.langfuse.com"
+  project_id       = "your-project-id"
+  secret_parameter = "/routewise/demo/langfuse"
+}
+```
+
+For an authorized account review, check the identity, credit eligibility, region, parameter ownership and time left for teardown. Keep the local state, plan, variable file and both build outputs private and available until cleanup. Run these commands from the repository root.
+
+```bash
+aws sts get-caller-identity
+terraform -chdir=infrastructure/terraform init -lockfile=readonly
+terraform -chdir=infrastructure/terraform plan -out=demo.tfplan
+terraform -chdir=infrastructure/terraform show demo.tfplan
+```
+
+Only after reviewing and approving that exact plan, deploy and read the endpoint and dashboard URLs. Keep the ZIP unchanged between planning and applying.
+
+```bash
+terraform -chdir=infrastructure/terraform apply demo.tfplan
+terraform -chdir=infrastructure/terraform output
+```
+
+After the demo, review the destruction plan, confirm removal and verify an empty state. Check the AWS inventory separately. Terraform deletes the cache and log groups. It leaves external SSM parameters in place. Remove only approved demo-owned parameters and preserve shared ones.
+
+```bash
+terraform -chdir=infrastructure/terraform plan -destroy
+terraform -chdir=infrastructure/terraform destroy
+terraform -chdir=infrastructure/terraform state list
+```
+
+## Architecture
 
 ```mermaid
 flowchart TD
@@ -334,7 +391,7 @@ flowchart TD
     H --> O
 ```
 
-The benchmark bypasses caching and fallback so every label belongs to the requested model. The local gateway uses the frozen router and an in-memory cache. The planned AWS deployment will use DynamoDB. Groq is the optional fallback provider and OpenRouter is an alternative. Langfuse traces and JSON logs share a request ID. The CloudWatch dashboard is planned.
+The benchmark bypasses caching and fallback so every label belongs to the requested model. The local gateway uses the frozen router and an in-memory cache. The AWS module configures DynamoDB and a CloudWatch dashboard. It supports an optional priced Bedrock backup. The local gateway also supports Groq and OpenRouter. Langfuse traces and JSON logs share a request ID.
 
 Terraform deployment and teardown will follow local validation and explicit approval. No provisioning is part of local setup.
 

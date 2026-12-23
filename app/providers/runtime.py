@@ -24,6 +24,13 @@ def aws_client(service: str, region: str):
     )
 
 
+def secure_parameter(ssm, name: str) -> SecretStr:
+    value = ssm.get_parameter(Name=name, WithDecryption=True)["Parameter"]
+    if value["Type"] != "SecureString":
+        raise ValueError("Expected an encrypted parameter")
+    return SecretStr(value["Value"])
+
+
 def runtime_settings(settings: Settings) -> Settings:
     """Resolve configured AWS SecureStrings once on first use."""
     if settings.mode != "aws" or not settings.live_enabled:
@@ -41,12 +48,7 @@ def runtime_settings(settings: Settings) -> Settings:
     with closing(aws_client("ssm", settings.aws_region)) as ssm:
         for field, name in names.items():
             if name:
-                parameter = ssm.get_parameter(Name=name, WithDecryption=True)[
-                    "Parameter"
-                ]
-                if parameter["Type"] != "SecureString":
-                    raise ValueError("Expected an encrypted parameter")
-                secrets[field] = SecretStr(parameter["Value"])
+                secrets[field] = secure_parameter(ssm, name)
     return settings.model_copy(update=secrets)
 
 

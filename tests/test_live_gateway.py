@@ -199,6 +199,53 @@ async def test_bad_token_never_constructs_provider_clients(options):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("secret_type", ["SecureString", "String", "unavailable"])
+async def test_aws_langfuse_secret_is_optional_and_isolated(
+    options, monkeypatch, respx_mock, secret_type
+):
+    options.update(
+        mode="aws",
+        small_model=SMALL,
+        strong_model=STRONG,
+        langfuse_enabled=True,
+        langfuse_base_url="https://langfuse.test",
+        langfuse_project_id="test-project",
+        langfuse_secret_key_parameter=f"/demo/trace/{secret_type}",
+        langfuse_timeout_s=3,
+    )
+    ssm, bedrock = Mock(), Mock()
+    if secret_type == "unavailable":
+        ssm.get_parameter.side_effect = OSError("unavailable")
+    else:
+        ssm.get_parameter.return_value = {
+            "Parameter": {"Type": secret_type, "Value": "trace-test-key"}
+        }
+    bedrock.converse.return_value = {
+        "output": {"message": {"role": "assistant", "content": [{"text": "answer"}]}},
+        "stopReason": "end_turn",
+        "usage": {"inputTokens": 10, "outputTokens": 5},
+    }
+    clients = {"ssm": ssm, "bedrock-runtime": bedrock}
+    monkeypatch.setattr(boto3, "client", lambda name, **kw: clients[name])
+    if secret_type == "SecureString":
+        respx_mock.post("https://langfuse.test/api/public/otel/v1/traces").respond(200)
+    async with api(options) as client:
+        for _ in range(2):
+            response = await client.post(PATH, json=BODY)
+            assert response.status_code == 200 and "trace-test-key" not in response.text
+    assert ssm.get_parameter.called
+    if secret_type == "SecureString":
+        ssm.get_parameter.assert_called_once_with(
+            Name="/demo/trace/SecureString", WithDecryption=True
+        )
+        assert len(respx_mock.calls) == 2
+        for call in respx_mock.calls:
+            assert call.request.headers["authorization"] == "Bearer trace-test-key"
+    else:
+        assert not respx_mock.calls
+
+
+@pytest.mark.asyncio
 async def test_aws_requires_encrypted_parameters(options, monkeypatch):
     options.update(
         mode="aws",

@@ -78,8 +78,10 @@ def check_parity(
 
 
 def install_runtime(stage: Path) -> None:
-    """Resolve only locked, hashed wheels targeting the Lambda runtime."""
-    requirements = stage.parent / "requirements.txt"
+    """Install locked Lambda wheels without resolving them against the index again."""
+    # A fresh uv sync can cache the wheels without caching PyPI's index pages.
+    # pylock preserves the wheel URLs and hashes needed for an offline install.
+    lockfile = stage.parent / "pylock.toml"
     subprocess.run(
         [
             "uv",
@@ -89,8 +91,10 @@ def install_runtime(stage: Path) -> None:
             "--no-emit-project",
             "--prune",
             "uvicorn",
+            "--format",
+            "pylock.toml",
             "--output-file",
-            str(requirements),
+            str(lockfile),
         ],
         cwd=ROOT,
         check=True,
@@ -101,6 +105,8 @@ def install_runtime(stage: Path) -> None:
             "uv",
             "pip",
             "install",
+            "--preview-features",
+            "pylock",
             "--target",
             str(stage),
             "--require-hashes",
@@ -114,7 +120,7 @@ def install_runtime(stage: Path) -> None:
             "--link-mode",
             "copy",
             "-r",
-            str(requirements),
+            str(lockfile),
         ],
         cwd=ROOT,
         check=True,

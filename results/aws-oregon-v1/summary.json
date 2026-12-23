@@ -1,0 +1,79 @@
+{
+  "run_id": "a28c4994e5cf4ff5a850c88b8856c912",
+  "started_at": "2026-12-23T07:19:10.560941+00:00",
+  "interval_s": 0.55,
+  "seed": 42,
+  "environment": "aws",
+  "profile": {
+    "id": "ffe53637afb0ece42f13557e811ed9fb2c7bb556dd109ba01d063bb5f3f02949",
+    "mode": "aws",
+    "cache_enabled": true,
+    "tracing_enabled": false,
+    "models": {
+      "small": {
+        "provider": "bedrock",
+        "model_id": "qwen.qwen3-235b-a22b-2507-v1:0"
+      },
+      "strong": {
+        "provider": "bedrock",
+        "model_id": "openai.gpt-oss-120b-1:0"
+      }
+    },
+    "fallback": null,
+    "policy": "523a45f81bdd958cfb71cf5cfc29f0ecb45f3cf56d7fc4d91e16b56ff82fd89e",
+    "input_allowance": 4096,
+    "max_tokens": 256,
+    "reservation_usd": "0.0011264"
+  },
+  "budget_usd": "0.10",
+  "planned": 60,
+  "reserved_usd": "0.0675840",
+  "attempted": 60,
+  "successful": 60,
+  "failed": 0,
+  "success_rate": 1.0,
+  "timeouts": 0,
+  "matched_pairs": 20,
+  "latency": {
+    "strong": {
+      "count": 20,
+      "mean_ms": 1760.6711819500106,
+      "p95_ms": 2760.5261230000906,
+      "mean_routing_ms": 0.005082149991153528
+    },
+    "intelligent": {
+      "count": 20,
+      "mean_ms": 1613.3618088500953,
+      "p95_ms": 2611.673348000295,
+      "mean_routing_ms": 0.07061945000117476
+    }
+  },
+  "fallback_attempts": 0,
+  "fallback_successes": 0,
+  "fallback_success_rate": null,
+  "unknown_attempts": 0,
+  "cache_lookups": 20,
+  "cache_hits": 10,
+  "cache_hit_rate": 0.5,
+  "first_misses": 10,
+  "repeat_hits": 10,
+  "trace_ids": 0,
+  "known_cost_usd": "0.00549155",
+  "incomplete_costs": 0,
+  "skipped": 0,
+  "finished_at": "2026-12-23T07:20:35.764904+00:00",
+  "ledger_sha256": "0ce0fcf6ca8b946d8b112a5571c3ad9e55b93f1cd2a071c7997c99c9bcd74b74",
+  "reference_cost_scope": "Bedrock inference only, based on returned usage. Excludes AWS infrastructure and credits.",
+  "cache_mean_ms": {
+    "first": 1244.0532763000192,
+    "repeat": 300.1523800999621
+  },
+  "uncached_inference_usd": {
+    "strong": "0.00229725",
+    "intelligent": "0.00232670"
+  },
+  "uncached_intelligent_routes": {
+    "small": 5,
+    "strong": 15
+  }
+}

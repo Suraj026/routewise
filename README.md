@@ -15,7 +15,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Complete |
 | 5 · Observability | Track routing decisions, latency, cost and failures with structured logs, Langfuse traces and live probes. | Complete |
-| 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway and CloudWatch dashboard after local validation and approval. | In progress |
+| 6 · AWS deployment | Deploy, verify and remove the temporary serverless gateway and CloudWatch dashboard. | Complete |
 | 7 · Reporting and cleanup | Publish reproducible benchmark results and confirm that all temporary AWS resources have been removed. | Planned |
 
 ## Run locally
@@ -344,16 +344,53 @@ langfuse = {
 }
 ```
 
-For an authorized account review, check the identity, credit eligibility, region, parameter ownership and time left for teardown. Keep the local state, plan, variable file and both build outputs private and available until cleanup. Run these commands from the repository root.
+### Review the first deployment
+
+Use the same AWS profile for planning, review and cleanup. If you use a named profile, set `AWS_PROFILE` in your shell first. The default configuration requires no Terraform variables. Keep the local state, [saved plan](https://developer.hashicorp.com/terraform/cli/commands/plan), variable file and both build outputs private and available until cleanup.
+
+From the repository root, run the following commands once to generate a plan. These commands do not provision resources or require an existing token. If the plan already exists, skip to the review command.
 
 ```bash
-aws sts get-caller-identity
-terraform -chdir=infrastructure/terraform init -lockfile=readonly
-terraform -chdir=infrastructure/terraform plan -out=demo.tfplan
-terraform -chdir=infrastructure/terraform show demo.tfplan
+export PATH="$PWD/build/tools:$PATH"
+umask 077
+aws sts get-caller-identity --region us-west-2
+terraform -chdir=infrastructure/terraform init -input=false -lockfile=readonly
+terraform -chdir=infrastructure/terraform plan -input=false -out=demo.tfplan
 ```
 
-Only after reviewing and approving that exact plan, deploy and read the endpoint and dashboard URLs. Keep the ZIP unchanged between planning and applying.
+Run the [read-only review](infrastructure/review.py) against the saved plan. It keeps the [Terraform JSON](https://developer.hashicorp.com/terraform/cli/commands/show) in memory. It uses STS, [Free Tier plan status](https://docs.aws.amazon.com/aws-cost-management/latest/APIReference/API_freetier_GetAccountPlanState.html) and [SSM parameter metadata](https://docs.aws.amazon.com/systems-manager/latest/APIReference/API_DescribeParameters.html). It never retrieves parameter values or calls a model.
+
+```bash
+uv run --no-sync python -m infrastructure.review
+```
+
+The check expects the initial 20 resource creations, with zero changes or deletions. It compares the account, ZIP checksum, region, router policy and model pair. Review the actual IAM statements, throttles, deployment names and any values marked known after apply with `terraform -chdir=infrastructure/terraform show demo.tfplan` locally. Keep the full output private.
+
+- If `time_remaining` or `credits_remaining` is false, stop. Reserve the final 24 hours before expiry for cleanup. Verify credit eligibility separately.
+- A `missing` parameter must be created separately after approval. A pre-existing parameter requires an ownership check. Never overwrite or delete a shared parameter. Resolve `wrong_type` or `verify_kms_key` before deploying.
+- The default 60-request probe reserves $0.067584 at the frozen Bedrock prices. As an illustrative scenario, 61 HTTP requests including health at 512 MiB and 28 seconds per invocation would add about $0.0143 at the published [Lambda](https://aws.amazon.com/lambda/pricing/) and [HTTP API](https://aws.amazon.com/api-gateway/pricing/) example rates. Actual charges depend on region, runtime, traffic and credits. Allow separately for DynamoDB, logs, [CloudWatch metrics and dashboard](https://aws.amazon.com/cloudwatch/pricing/), data transfer and any third-party usage. Neither the estimate nor throttling caps spending.
+
+### Deploy only after approval
+
+For a missing default token, use this command **only after approval to create the demo parameter**. It generates the value inside the process and refuses to replace an existing parameter. Record the name for cleanup. The AWS profile must match the reviewed account. Skip this step for a verified existing token.
+
+```bash
+uv run --no-sync python - <<'PY'
+import secrets
+import boto3
+
+boto3.client("ssm", region_name="us-west-2").put_parameter(
+    Name="/routewise/demo/gateway-token",
+    Value=secrets.token_hex(32),
+    Type="SecureString",
+    Tier="Standard",
+    Overwrite=False,
+    Tags=[{"Key": "Project", "Value": "RouteWise"}],
+)
+PY
+```
+
+Repeat the review after secret setup. Compare the plan and ZIP checksums with the approved versions. Regenerate and review the plan if the configuration changes. Only deploy after explicit approval of that exact plan.
 
 ```bash
 terraform -chdir=infrastructure/terraform apply demo.tfplan
@@ -367,6 +404,23 @@ terraform -chdir=infrastructure/terraform plan -destroy
 terraform -chdir=infrastructure/terraform destroy
 terraform -chdir=infrastructure/terraform state list
 ```
+
+### Deployed gateway benchmark
+
+The [Oregon run on December 23, 2026](results/aws-oregon-v1/summary.json) completed 60 of 60 requests through API Gateway and Lambda. The first 40 requests compared the same 20 prompts in shuffled order with caching bypassed. The timings include client network latency.
+
+| Strategy | Mean | P95 | Mean routing time | Estimated inference cost for 20 requests |
+| --- | ---: | ---: | ---: | ---: |
+| Strong only | 1,760.67 ms | 2,760.53 ms | 0.005 ms | $0.00229725 |
+| Intelligent | 1,613.36 ms | 2,611.67 ms | 0.071 ms | $0.00232670 |
+
+Intelligent routing selected Qwen for 5 of 20 prompts. Mean latency was 8.37% lower and estimated inference cost was 1.28% higher on this small sample. The held-out benchmark measures accuracy and policy costs separately.
+
+All 10 fresh cache requests missed and all 10 repeats hit DynamoDB. Mean latency fell from 1,244.05 ms on misses to 300.15 ms on hits. The 50 generations across the run cost an estimated $0.00549155 at reference prices, excluding infrastructure charges and credits. Fallback and Langfuse were disabled for this deployment.
+
+[CloudWatch evidence](results/aws-oregon-v1/cloudwatch.json) matched all 60 chat request IDs and confirmed that the 10 cache hits made no provider calls. The monitoring window included one health check, bringing the total to 61 API requests and 61 Lambda invocations. No API errors, Lambda errors or throttles were recorded.
+
+The demo ended on December 23, 2026 at 07:37 UTC. Terraform destroyed all 20 managed resources. The [cleanup checks](results/aws-oregon-v1/cleanup.json) confirmed an empty Terraform state and removal of the separately managed gateway token.
 
 ## Architecture
 

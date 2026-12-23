@@ -1,0 +1,22 @@
+{
+  "run_id": "a28c4994e5cf4ff5a850c88b8856c912",
+  "checked": "2026-12-23T07:22:12.728436+00:00",
+  "widgets": 4,
+  "request_ids": 60,
+  "logs": {
+    "matched_completions": 60,
+    "attempts": 50,
+    "provider_failures": 0,
+    "repeat_hits_without_attempt": 10
+  },
+  "metric_start": "2026-12-23T07:19:00+00:00",
+  "metric_end": "2026-12-23T07:21:00+00:00",
+  "minute_totals": {
+    "Lambda.Invocations": 61.0,
+    "Lambda.Errors": 0.0,
+    "Lambda.Throttles": 0.0,
+    "ApiGateway.Count": 61.0,
+    "ApiGateway.4xx": 0.0,
+    "ApiGateway.5xx": 0.0
+  }
+}

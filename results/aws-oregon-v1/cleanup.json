@@ -1,0 +1,18 @@
+{
+  "checked_utc": "2026-12-23T07:37:05.262345+00:00",
+  "region": "us-west-2",
+  "plan_sha256": "f8a23b45c24fbe4a321b3ad91d76eb378e0f81e00c9469cfa30e4c25b69d0bd6",
+  "state_empty": true,
+  "inventory": {
+    "api": "absent",
+    "lambda": "absent",
+    "dynamodb": "absent",
+    "iam_role": "absent",
+    "dashboard": "absent",
+    "gateway_token": "absent",
+    "lambda_logs": "absent",
+    "api_logs": "absent"
+  },
+  "verified": true,
+  "terraform_destroyed": 20
+}

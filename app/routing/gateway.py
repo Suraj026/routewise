@@ -181,10 +181,7 @@ class Gateway:
                 raise RoutingUnavailable
             threshold = self.policy.threshold
             try:
-                probabilities = self.policy.pipeline.predict_proba(
-                    [request.routing_text]
-                )
-                confidence = float(probabilities[0, 1])
+                confidence = self.policy.probability(request.routing_text)
                 small = choose_small(confidence, threshold)
             except (ValueError, IndexError, TypeError) as exc:
                 raise RoutingUnavailable from exc

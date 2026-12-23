@@ -8,6 +8,7 @@ from io import BytesIO
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from app.routing.compact import CompactRouter
 from app.schemas import ModelRef
 
 if TYPE_CHECKING:
@@ -22,11 +23,16 @@ Pair = tuple[ModelRef, ModelRef]
 class PolicyConfig:
     small: ModelRef
     strong: ModelRef
-    pipeline: Pipeline
+    pipeline: Pipeline | CompactRouter
     threshold: float | None
     word_limit: int
     seed: int = 42
     version: str = "v2"
+
+    def probability(self, text: str) -> float:
+        if isinstance(self.pipeline, CompactRouter):
+            return self.pipeline.probability(text)
+        return float(self.pipeline.predict_proba([text])[0, 1])
 
 
 def load_router(path: Path | BytesIO, *, expected_pair: Pair) -> Pipeline:
@@ -67,18 +73,23 @@ def load_policy(
     pair = (small, strong)
     if small == strong or (expected_pair is not None and expected_pair != pair):
         raise ValueError("Policy model pair mismatch")
-    for name in ("joblib", "numpy", "scipy", "scikit-learn"):
-        if version(name) != meta["dependencies"][name]:
-            raise ValueError("Incompatible router dependencies")
-
     data = model.read_bytes()
     if sha256(data).hexdigest() != meta["model_sha256"]:
         raise ValueError("Model checksum mismatch")
-    pipeline = load_router(BytesIO(data), expected_pair=pair)
-    if pipeline.classes_.tolist() != [0, 1] or any(
-        meta.get(key) != value for key, value in pipeline.training_metadata_.items()
-    ):
-        raise ValueError("Router metadata mismatch")
+    model_format = meta.get("model_format", "joblib")
+    if model_format == "compact-v1":
+        pipeline = CompactRouter.model_validate_json(data)
+    elif model_format == "joblib":
+        for name in ("joblib", "numpy", "scipy", "scikit-learn"):
+            if version(name) != meta["dependencies"][name]:
+                raise ValueError("Incompatible router dependencies")
+        pipeline = load_router(BytesIO(data), expected_pair=pair)
+        if pipeline.classes_.tolist() != [0, 1] or any(
+            meta.get(key) != value for key, value in pipeline.training_metadata_.items()
+        ):
+            raise ValueError("Router metadata mismatch")
+    else:
+        raise ValueError("Unsupported router format")
     return PolicyConfig(
         small,
         strong,

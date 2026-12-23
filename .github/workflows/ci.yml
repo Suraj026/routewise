@@ -36,8 +36,8 @@ jobs:
 
       - name: Check lint and formatting
         run: |
-          uv run --no-sync ruff check app evals training tests
-          uv run --no-sync ruff format --check app evals training tests
+          uv run --no-sync ruff check app evals training infrastructure tests
+          uv run --no-sync ruff format --check app evals training infrastructure tests
 
       - name: Run offline tests with coverage
         run: |
@@ -45,4 +45,5 @@ jobs:
             --cov=app \
             --cov=evals \
             --cov=training \
+            --cov=infrastructure \
             --cov-report=term-missing

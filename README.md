@@ -15,7 +15,7 @@ RouteWise is an LLM gateway project that asks when a lower-cost model can answer
 | 3 · Router training and evaluation | Train the router and measure its cost and accuracy against baselines on held-out questions. | Complete |
 | 4 · Gateway and reliability | Serve authenticated chat requests through FastAPI with caching and automatic fallback. | Complete |
 | 5 · Observability | Track routing decisions, latency, cost and failures with structured logs, Langfuse traces and live probes. | Complete |
-| 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway and CloudWatch dashboard after local validation and approval. | Planned |
+| 6 · AWS deployment | Use Terraform to deploy and verify a temporary serverless gateway and CloudWatch dashboard after local validation and approval. | In progress |
 | 7 · Reporting and cleanup | Publish reproducible benchmark results and confirm that all temporary AWS resources have been removed. | Planned |
 
 ## Run locally
@@ -25,9 +25,9 @@ Use Python 3.12 and [uv](https://docs.astral.sh/uv/). From the repository root, 
 ```bash
 uv python install 3.12
 uv sync --locked --all-groups
-uv run --no-sync ruff check app evals training tests
-uv run --no-sync ruff format --check app evals training tests
-uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov=training --cov-report=term-missing
+uv run --no-sync ruff check app evals training infrastructure tests
+uv run --no-sync ruff format --check app evals training infrastructure tests
+uv run --no-sync python -m pytest -q --cov=app --cov=evals --cov=training --cov=infrastructure --cov-report=term-missing
 ```
 
 The initial install may download dependencies. Tests use synthetic questions and mocked providers, so they run without AWS credentials, paid inference or dataset downloads.
@@ -294,6 +294,22 @@ Run the tests below to simulate provider calls, fallback, DynamoDB cache operati
 ```bash
 uv run --no-sync python -m pytest tests/test_{api,cache,fallback,dynamodb,live_gateway}.py -q
 ```
+
+### Build the Lambda package locally
+
+Use Linux x86-64 with Python 3.12 and run from the repository root. After `uv sync --locked --all-groups`, the package tests use cached wheels and a synthetic router. The study build also needs the original `artifacts/study-oregon-v2/router.joblib` and the `benchmark-500-v2` training and validation manifests. These commands make no AWS calls.
+
+```bash
+uv run --no-sync python -m pytest tests/test_package.py -q
+uv run --no-sync python -m infrastructure.package
+sha256sum build/routewise.zip build/routewise.json
+```
+
+The [builder](infrastructure/package.py) targets [Lambda-compatible wheels](https://docs.aws.amazon.com/lambda/latest/dg/python-package.html) and checks the [direct upload limits](https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html) of 50 MiB zipped and 250 MiB expanded. The dependencies with scikit-learn alone measured 79.86 MiB zipped. The compact package measured 21.32 MiB zipped and 35.08 MiB expanded.
+
+The [compact scorer](app/routing/compact.py) uses the original vocabulary, TF-IDF weights, standardized lengths and logistic regression coefficients. The build stops if any of 250 training prompts, 80 validation prompts or five edge cases changes route or differs in probability by more than `1e-6`. The original training artifact and held-out data remain untouched.
+
+Keep both build outputs together. `build/routewise.zip` contains the gateway, runtime dependencies, compact model, policy and reference prices. `build/routewise.json` provides the matching file paths, policy checksum and region for the Lambda environment. Both are ignored by Git. Deployment still requires explicit approval.
 
 ## Planned architecture
 

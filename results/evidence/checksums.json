@@ -1,0 +1,8 @@
+{
+  "aws-oregon-v1/summary.json": "086d0d9f73b3023ad09fa480acb9d61e2b6ea5b3e06ba5e93ae22b20b868b7f0",
+  "evidence/collection.json": "8b0a9625268b55123007121f7e13bba0c89f72a12b44bc2bf15d3a2599f03c50",
+  "evidence/local.json": "4a1f2b71c52f6b7610e1f8d2e39bfec7352f96253b7090781959d15cf20ba9c6",
+  "evidence/pairs.jsonl": "f678ceac575e9537dcd4fad9c3e1c09c99b1e9a372fdcd1513bb215252bc5c9c",
+  "heldout/report.json": "3fcd8cb715107943078930bd2b8ba91979b20edc2353b53bfd83c9cdd02fab2c",
+  "validation/report.json": "98b446327b7ee8c825f1125c39a7d18d3efc217a223aa2e07491dd3c08af21e3"
+}

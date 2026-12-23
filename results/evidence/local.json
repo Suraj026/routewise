@@ -1,0 +1,63 @@
+{
+  "attempted": 60,
+  "cache_hit_rate": 0.5,
+  "cache_hits": 10,
+  "cache_lookups": 20,
+  "environment": "local",
+  "errors": {
+    "502": 2
+  },
+  "failed": 2,
+  "fallback_attempts": 0,
+  "fallback_success_rate": null,
+  "fallback_successes": 0,
+  "first_misses": 10,
+  "incomplete_costs": 2,
+  "known_cost_usd": "0.00514271",
+  "latency": {
+    "intelligent": {
+      "count": 18,
+      "mean_ms": 2085.2666934448885,
+      "mean_routing_ms": 2.457680055158562,
+      "p95_ms": 4847.953459000564
+    },
+    "strong": {
+      "count": 18,
+      "mean_ms": 2123.11661994459,
+      "mean_routing_ms": 0.0030732218066178677,
+      "p95_ms": 5327.516490000562
+    }
+  },
+  "matched_pairs": 18,
+  "profile": {
+    "cache_enabled": true,
+    "fallback": null,
+    "id": "1aa6a515e8738046f7024c068eb40633f4478e2cef6f518a64a85bf9bce77b4b",
+    "input_allowance": 4096,
+    "max_tokens": 256,
+    "mode": "local",
+    "models": {
+      "small": {
+        "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+        "provider": "bedrock"
+      },
+      "strong": {
+        "model_id": "openai.gpt-oss-120b-1:0",
+        "provider": "bedrock"
+      }
+    },
+    "policy": "2df182afa69fbb9882fad6cd3263663ffe35f8136a544d576c324870d4dcae4f",
+    "reservation_usd": "0.0011264",
+    "tracing_enabled": true
+  },
+  "repeat_hits": 10,
+  "run_id": "6d2746068e0b4b52985a7a6d2646318e",
+  "seed": 42,
+  "success_rate": 0.9666666666666667,
+  "successful": 58,
+  "timeouts": 0,
+  "trace_ids": 60,
+  "traces_complete": true,
+  "unknown_attempts": 0,
+  "verified_traces": 60
+}

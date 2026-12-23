@@ -1,0 +1,289 @@
+{
+  "collections": {
+    "heldout-oregon-v2": {
+      "attempts": 240,
+      "breakdown": [
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 60
+          },
+          "split": "test"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 60
+          },
+          "split": "test"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 60
+          },
+          "split": "test"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 60
+          },
+          "split": "test"
+        }
+      ],
+      "estimated_usd": "0.01950625",
+      "outcomes": {
+        "success": 240
+      },
+      "terminal_rows": 240,
+      "unknown_cost_attempts": 0
+    },
+    "pilot-oregon-v1": {
+      "attempts": 150,
+      "breakdown": [
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-20b-1:0",
+          "outcomes": {
+            "invalid_response": 2,
+            "malformed": 3,
+            "parsed": 20
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-20b-1:0",
+          "outcomes": {
+            "invalid_response": 3,
+            "parsed": 22
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "malformed": 3,
+            "parsed": 21,
+            "truncated": 1
+          },
+          "split": "pilot"
+        }
+      ],
+      "estimated_usd": "0.01839510",
+      "outcomes": {
+        "failed": 5,
+        "success": 145
+      },
+      "terminal_rows": 150,
+      "unknown_cost_attempts": 0
+    },
+    "pilot-oregon-v2": {
+      "attempts": 150,
+      "breakdown": [
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-20b-1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "malformed": 1,
+            "parsed": 24
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-20b-1:0",
+          "outcomes": {
+            "invalid_response": 2,
+            "parsed": 23
+          },
+          "split": "pilot"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 25
+          },
+          "split": "pilot"
+        }
+      ],
+      "estimated_usd": "0.01336802",
+      "outcomes": {
+        "failed": 2,
+        "success": 148
+      },
+      "terminal_rows": 150,
+      "unknown_cost_attempts": 0
+    },
+    "study-oregon-v2": {
+      "attempts": 660,
+      "breakdown": [
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 125
+          },
+          "split": "train"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "malformed": 3,
+            "parsed": 122
+          },
+          "split": "train"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 125
+          },
+          "split": "train"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 125
+          },
+          "split": "train"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 40
+          },
+          "split": "validation"
+        },
+        {
+          "dataset": "gsm8k",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 40
+          },
+          "split": "validation"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "openai.gpt-oss-120b-1:0",
+          "outcomes": {
+            "parsed": 40
+          },
+          "split": "validation"
+        },
+        {
+          "dataset": "mmlu",
+          "model": "qwen.qwen3-235b-a22b-2507-v1:0",
+          "outcomes": {
+            "parsed": 40
+          },
+          "split": "validation"
+        }
+      ],
+      "estimated_usd": "0.05254480",
+      "outcomes": {
+        "success": 660
+      },
+      "terminal_rows": 660,
+      "unknown_cost_attempts": 0
+    }
+  },
+  "experiment": {
+    "endpoint_ids": {
+      "bedrock": "bedrock-runtime.us-west-2.amazonaws.com"
+    },
+    "extractor_version": "v1",
+    "input_reservation_tokens": 4096,
+    "manifest_digest": "5457161efd51de910bc624d455c6829e309eac49880c02e93ace92e8385a0e3b",
+    "max_tokens": {
+      "gsm8k": 2048,
+      "mmlu": 2048
+    },
+    "models": [
+      {
+        "model_id": "qwen.qwen3-235b-a22b-2507-v1:0",
+        "provider": "bedrock"
+      },
+      {
+        "model_id": "openai.gpt-oss-120b-1:0",
+        "provider": "bedrock"
+      }
+    ],
+    "pilot_report_digest": "59c2389e03972e66cbb4e35159635e9873ef1583993d6c0c549dc2098ec42643",
+    "policy_digest": "2df182afa69fbb9882fad6cd3263663ffe35f8136a544d576c324870d4dcae4f",
+    "price_snapshot_id": "74778b9334ca3d4ed9eb66a9b8b5141ee47e2150d2a6ff74ded7a8db00b5a9ea",
+    "region": "us-west-2",
+    "run_id": "heldout-oregon-v2",
+    "schema_version": "v1",
+    "seed": 42,
+    "service_tier": "standard",
+    "software_revision": "be8596986aa026ce65bc06535c295b8381ff329e4a4580b7710ff081ff25227f",
+    "source_revisions": {
+      "gsm8k": "740312add88f781978c0658806c59bc2815b9866",
+      "mmlu": "c30699e8356da336a370243923dbaf21066bb9fe"
+    },
+    "synthetic": false,
+    "temperature": 0.0,
+    "template_version": "v2"
+  },
+  "rows_sha256": "f678ceac575e9537dcd4fad9c3e1c09c99b1e9a372fdcd1513bb215252bc5c9c"
+}
